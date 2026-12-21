@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AI 風格轉換面板</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .font-jhenghei {
+      font-family: "Microsoft JhengHei", "微軟正黑體", "Noto Sans TC", "PingFang TC", sans-serif;
+      font-weight: 700;
+    }
+    .min-h-dvh { min-height: 100dvh; }
+    .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    /* 優化手機滑桿觸控體驗 */
+    input[type="range"].accent-slider::-webkit-slider-thumb {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-dvh bg-slate-950 text-slate-100 font-jhenghei font-bold selection:bg-indigo-500/30 overflow-x-hidden">
+  <!-- 響應式主容器：手機滿版單欄、電腦寬敞雙欄 -->
+  <div class="w-full max-w-md lg:max-w-6xl mx-auto min-h-dvh bg-slate-900 flex flex-col shadow-2xl border-x border-slate-800 relative">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 pt-safe flex items-center justify-between">
+      <button
+        id="btn-history"
+        type="button"
+        class="relative p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition active:scale-95"
+        aria-label="歷史紀錄"
+      >
+        <i data-lucide="history" class="w-5 h-5"></i>
+        <span
+          id="history-badge"
+          class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-fuchsia-500 text-[10px] flex items-center justify-center text-white shadow"
+        >0</span>
+      </button>
+
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg shrink-0">
+          <i data-lucide="sparkles" class="w-5 h-5 sm:w-6 sm:h-6 text-white"></i>
+        </div>
+        <div class="flex flex-col items-start justify-center text-left">
+          <h1 class="text-base sm:text-xl tracking-wider text-white leading-tight">AI 風格轉換面板</h1>
+          <p class="text-[11px] sm:text-sm text-slate-300 mt-0.5 tracking-wide">12大藝術流派 · 9大手辦設計庫</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-end justify-center text-right text-[10px] leading-tight text-indigo-300/90 tracking-wide shrink-0">
+        <span>Ivan蔡岳峰</span>
+        <span>設計製作</span>
+      </div>
+    </header>
+
+    <!-- 主內容區：手機單欄、桌面雙欄（左預覽固定、右控制區捲動） -->
+    <main class="flex-1 w-full px-4 pt-4 pb-28 lg:pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+
+      <!-- 左欄：圖片預覽與上傳 -->
+      <section class="lg:col-span-5 lg:sticky lg:top-24 space-y-3.5 w-full">
+        <div class="relative w-full aspect-[3/4] max-h-[62dvh] lg:max-h-[70dvh] mx-auto rounded-2xl overflow-hidden bg-slate-800 border border-slate-700 shadow-inner">
+          <!-- 載入錯誤提示 -->
+          <div id="img-error-box" class="hidden w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-3">
+            <div class="w-16 h-16 rounded-2xl bg-slate-700/70 flex items-center justify-center">
+              <i data-lucide="image" class="w-8 h-8 text-indigo-400"></i>
+            </div>
+            <p class="text-sm text-slate-200">目前無法載入預設圖片</p>
+            <p class="text-xs text-slate-400">請點擊下方「上傳圖片」或「拍照上傳」載入您的照片</p>
+          </div>
+
+          <!-- 單張預覽模式 -->
+          <img
+            id="preview-single"
+            src=""
+            alt="預覽照片"
+            class="w-full h-full object-cover"
+          />
+
+          <!-- 前後對比模式 -->
+          <div id="compare-container" class="hidden relative w-full h-full select-none touch-none">
+            <img id="compare-orig" src="" alt="原始照片" class="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+            <div id="compare-clip" class="absolute inset-0 overflow-hidden pointer-events-none" style="clip-path: inset(0 50% 0 0);">
+              <img id="compare-result" src="" alt="轉換後照片" class="w-full h-full object-cover" />
+            </div>
+            <div id="compare-line" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.6)] pointer-events-none" style="left: 50%;">
+              <div class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-xl text-sm border-2 border-indigo-500">
+                ⇆
+              </div>
+            </div>
+            <input
+              id="compare-slider"
+              type="range"
+              min="0"
+              max="100"
+              value="50"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize touch-none"
+              aria-label="前後對比滑桿"
+            />
+            <span id="compare-style-badge" class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-indigo-600/90 text-[11px] text-white backdrop-blur pointer-events-none"></span>
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-slate-900/75 text-[11px] text-white backdrop-blur pointer-events-none">原圖</span>
+          </div>
+
+          <!-- 載入中遮罩 -->
+          <div id="loading-overlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center gap-3 z-10 px-4 text-center">
+            <div class="w-11 h-11 border-4 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
+            <p id="loading-text" class="text-sm text-white">正在轉換...</p>
+          </div>
+        </div>
+
+        <!-- 上傳圖片與拍照上傳按鈕 -->
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            id="btn-upload"
+            type="button"
+            class="flex items-center justify-center gap-2 min-h-[48px] py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-white transition active:scale-95"
+          >
+            <i data-lucide="upload" class="w-4 h-4 text-indigo-400"></i>
+            上傳圖片
+          </button>
+          <button
+            id="btn-camera"
+            type="button"
+            class="flex items-center justify-center gap-2 min-h-[48px] py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-white transition active:scale-95"
+          >
+            <i data-lucide="camera" class="w-4 h-4 text-fuchsia-400"></i>
+            拍照上傳
+          </button>
+          <input id="input-file" type="file" accept="image/*" class="hidden" />
+          <input id="input-camera" type="file" accept="image/*" capture="environment" class="hidden" />
+        </div>
+
+        <!-- 桌面版轉換按鈕（手機版改在底部固定列） -->
+        <div class="hidden lg:flex gap-2.5 pt-1">
+          <button
+            id="btn-transform-desktop"
+            type="button"
+            class="flex-1 min-h-[50px] py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white text-sm flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.98] disabled:opacity-60"
+          >
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span id="btn-transform-desktop-text">立即轉換風格</span>
+          </button>
+          <button
+            id="btn-download-desktop"
+            type="button"
+            disabled
+            class="px-5 min-h-[50px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 disabled:opacity-40 flex items-center justify-center transition"
+            aria-label="下載圖片"
+          >
+            <i data-lucide="download" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- 右欄：風格分類、卡片選擇與進階設定 -->
+      <section class="lg:col-span-7 space-y-4 w-full min-w-0">
+        <!-- 雙模式切換 -->
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-800 border border-slate-700">
+          <button
+            id="mode-portrait"
+            type="button"
+            class="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-lg text-xs sm:text-sm transition bg-indigo-600 text-white shadow"
+          >
+            <i data-lucide="palette" class="w-4 h-4 shrink-0"></i>
+            <span>插畫與藝術 (12類)</span>
+          </button>
+          <button
+            id="mode-figure"
+            type="button"
+            class="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-lg text-xs sm:text-sm transition text-slate-400 hover:text-white"
+          >
+            <i data-lucide="box" class="w-4 h-4 shrink-0"></i>
+            <span>手辦與設計 (9類)</span>
+          </button>
+        </div>
+
+        <!-- 分類選擇列（手機 2 欄、平板/桌面 4 欄） -->
+        <div id="category-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+
+        <!-- 目前分類標題與筆數 -->
+        <div class="flex items-center justify-between px-1">
+          <h2 id="current-category-title" class="text-sm text-indigo-300"></h2>
+          <span id="current-category-count" class="text-[11px] text-slate-400"></span>
+        </div>
+
+        <!-- 風格卡片網格 -->
+        <div id="style-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[380px] lg:max-h-[420px] overflow-y-auto pr-1 no-scrollbar"></div>
+
+        <!-- 進階微調與提示詞預覽 -->
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-800/70 border border-slate-700 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-xs sm:text-sm text-slate-300">
+              <i data-lucide="sliders" class="w-4 h-4 text-indigo-400"></i>
+              <span>轉換強度：<span id="strength-value">85</span>%</span>
+            </div>
+            <button id="btn-reset" type="button" class="hidden flex items-center gap-1 text-xs text-slate-400 hover:text-white min-h-[32px] px-2">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              還原原圖
+            </button>
+          </div>
+          <input id="input-strength" type="range" min="30" max="100" value="85" class="w-full accent-indigo-500 accent-slider h-6" />
+          <input
+            id="input-note"
+            type="text"
+            placeholder="額外補充條件（例如：golden hour, smiling）"
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+          />
+          <div class="p-3 rounded-xl bg-slate-900 border border-slate-700/80 space-y-2.5">
+            <p id="prompt-preview" class="text-[11px] sm:text-xs text-slate-300 break-words leading-relaxed font-normal"></p>
+            <button
+              id="btn-copy"
+              type="button"
+              class="w-full min-h-[42px] py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm text-indigo-300 flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
+            >
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span id="btn-copy-text">一鍵複製英文 Prompt</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 手機版底部固定操作列 -->
+    <footer class="lg:hidden sticky bottom-0 z-20 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] flex gap-2.5">
+      <button
+        id="btn-transform"
+        type="button"
+        class="flex-1 min-h-[50px] py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white text-sm flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.98] disabled:opacity-60"
+      >
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span id="btn-transform-text">立即轉換風格</span>
+      </button>
+      <button
+        id="btn-download"
+        type="button"
+        disabled
+        class="px-4 min-h-[50px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 disabled:opacity-40 flex items-center justify-center transition"
+        aria-label="下載圖片"
+      >
+        <i data-lucide="download" class="w-5 h-5"></i>
+      </button>
+    </footer>
+
+    <!-- 歷史紀錄抽屜 -->
+    <div id="history-drawer" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex justify-end">
+      <div class="w-4/5 max-w-xs h-full bg-slate-900 border-l border-slate-800 flex flex-col pt-safe pb-safe">
+        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i>
+            <h2 class="text-sm text-white">轉換歷史紀錄</h2>
+          </div>
+          <button id="btn-close-history" type="button" class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 min-w-[40px] min-h-[40px] flex items-center justify-center">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div id="history-list" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+          <p class="text-xs text-slate-500 text-center py-10">尚無轉換紀錄</p>
+        </div>
+        <div id="history-footer" class="hidden p-3 border-t border-slate-800">
+          <button id="btn-clear-history" type="button" class="w-full min-h-[44px] py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/50 text-xs text-rose-400 flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            清空歷史紀錄
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast 提示訊息 -->
+    <div
+      id="toast"
+      class="hidden fixed bottom-24 lg:bottom-8 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2.5 rounded-full bg-slate-800 border border-slate-600 text-xs text-white shadow-xl text-center"
+    ></div>
+  </div>
+
+  <script>
+    // 預設範例人物圖片
+    const DEFAULT_SAMPLE_IMG = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80';
+
+    // 8 大視覺風格類型（插畫家與藝術流派，已排除重複的 Eiko Ojala）
+    const PORTRAIT_CATEGORIES = [
+      {
+        id: 'storybook',
+        name: '童趣繪本與療癒',
+        styles: [
+          { id: 'eric_carle', name: 'Eric Carle 艾瑞·卡爾', desc: '鮮豔手繪拼貼、童趣繪本', prompt: 'in the style of Eric Carle, vibrant hand-painted tissue paper collage illustration, whimsical children picture book art' },
+          { id: 'axel_scheffler', name: 'Axel Scheffler 薛弗勒', desc: '圓潤生動、溫暖水彩繪本', prompt: 'in the style of Axel Scheffler, warm watercolor storybook illustration, charming rounded expressive characters' },
+          { id: 'quentin_blake', name: 'Quentin Blake 昆丁·布雷克', desc: '潦草靈動、墨線水彩動態感', prompt: 'in the style of Quentin Blake, loose energetic scratchy ink lines with lively watercolor washes, playful motion' },
+          { id: 'ludwig_bemelmans', name: 'Ludwig Bemelmans 白蒙曼', desc: '隨性浪漫巴黎街景水彩線描', prompt: 'in the style of Ludwig Bemelmans, charming spontaneous ink line and watercolor wash illustration, nostalgic Parisian storybook feel' },
+          { id: 'sophie_blackall', name: 'Sophie Blackall 布萊克爾', desc: '精緻中國墨水與水彩復古繪本', prompt: 'in the style of Sophie Blackall, delicate Chinese ink and vintage watercolor children book illustration, poetic detail' },
+          { id: 'jon_klassen', name: 'Jon Klassen 強·卡拉森', desc: '極簡冷幽默、低飽和大地色幾何', prompt: 'in the style of Jon Klassen, minimalist dry humor picture book art, muted earthy tones, simple geometric shapes, subtle texture' },
+          { id: 'oliver_jeffers', name: 'Oliver Jeffers 傑法斯', desc: '極簡火柴腿、手寫字溫柔水彩', prompt: 'in the style of Oliver Jeffers, minimalist charming watercolor illustration, thin playful character limbs, soft dreamy atmosphere' },
+          { id: 'raymond_briggs', name: 'Raymond Briggs 布里格斯', desc: '柔和細膩色鉛筆與粉彩質感', prompt: 'in the style of Raymond Briggs, soft delicate colored pencil and pastel illustration, gentle nostalgic British storybook warmth' },
+          { id: 'sam_toft', name: 'Sam Toft 山姆·托夫特', desc: '溫暖治癒蠟筆粉彩插畫', prompt: 'in the style of Sam Toft, heartwarming crayon and pastel illustration, soft cozy textures, affectionate whimsical mood' },
+          { id: 'mitsumasa_anno', name: 'Mitsumasa Anno 安野光雅', desc: '細緻淡彩、視覺錯覺透視巧思', prompt: 'in the style of Mitsumasa Anno, fine delicate pale watercolor illustration, clever perspective and serene storybook composition' },
+          { id: 'tove_jansson', name: 'Tove Jansson 托芙·揚松', desc: '優雅北歐黑白鋼筆線條、淡雅', prompt: 'in the style of Tove Jansson, graceful Nordic black and white ink line illustration, gentle cozy fairy tale crosshatching' },
+          { id: 'dr_seuss', name: 'Dr. Seuss 蘇斯博士', desc: '奇幻扭曲曲線、鮮豔童趣建築', prompt: 'in the style of Dr. Seuss, imaginative whimsical curving shapes, playful pen hatching, bright quirky storybook colors' },
+          { id: 'jonny_duddle', name: 'Jonny Duddle 達德爾', desc: '圓潤鮮明、立體光影奇幻繪本', prompt: 'in the style of Jonny Duddle, lively rounded stylized characters, rich lighting, vibrant adventure picture book painting' },
+          { id: 'shel_silverstein', name: 'Shel Silverstein 希爾弗斯坦', desc: '極簡俐落黑白鋼筆、幽默詩意', prompt: 'in the style of Shel Silverstein, minimalist clean black ink pen line drawing on white background, witty poetic charm' },
+          { id: 'pascal_campion', name: 'Pascal Campion 坎皮翁', desc: '溫暖逆光、電影感日常速寫', prompt: 'in the style of Pascal Campion, warm golden backlight, cinematic everyday romantic digital sketch, rich atmospheric light' },
+          { id: 'goro_fujita', name: 'Goro Fujita 藤田五郎', desc: '溫暖治癒光影、可愛圓潤生物', prompt: 'in the style of Goro Fujita, warm glowing cinematic lighting, adorable rounded stylized character art, digital painting' },
+          { id: 'tatsuro_kiuchi', name: 'Tatsuro Kiuchi 木內達朗', desc: '溫潤柔和色彩、微粒質感構圖', prompt: 'in the style of Tatsuro Kiuchi, warm muted palette, subtle grainy digital texture, poetic quiet cinematic composition' },
+          { id: 'joey_chou', name: 'Joey Chou 周喬伊', desc: '色彩繽紛、幾何扁平童趣風', prompt: 'in the style of Joey Chou, vibrant colorful flat geometric illustration, cheerful mid-century inspired cute art' },
+          { id: 'mary_blair', name: 'Mary Blair 瑪莉·布萊爾', desc: '大膽撞色、幾何色塊中世紀童話', prompt: 'in the style of Mary Blair, bold color blocking, whimsical mid-century modern fairytale gouache illustration' },
+          { id: 'gemma_correll', name: 'Gemma Correll 科雷爾', desc: '可愛呆萌、粉嫩柔和配色塗鴉', prompt: 'in the style of Gemma Correll, cute quirky doodle cartoon illustration, soft pastel colors, charming hand-drawn lines' },
+          { id: 'elsa_beskow', name: 'Elsa Beskow 艾莎·貝斯蔻', desc: '古典新藝術線條、田園精靈水彩', prompt: 'in the style of Elsa Beskow, vintage Art Nouveau watercolor storybook illustration, delicate pastoral nature details' },
+          { id: 'randolph_caldecott', name: 'Randolph Caldecott 凱迪克', desc: '19世紀英國古典鋼筆水彩', prompt: 'in the style of Randolph Caldecott, lively 19th-century British pen and ink watercolor book illustration' }
+        ]
+      },
+      {
+        id: 'dark_gothic',
+        name: '暗黑哥德與怪誕',
+        styles: [
+          { id: 'tim_burton', name: 'Tim Burton 提姆·波頓', desc: '哥德暗黑童話、蒼白削瘦螺旋美學', prompt: 'in the style of Tim Burton, gothic dark fairytale character design, elongated silhouette, large expressive eyes, swirling moody ink' },
+          { id: 'charles_addams', name: 'Charles Addams 亞當斯', desc: '優雅又詭異的黑白哥德幽默', prompt: 'in the style of Charles Addams, macabre elegant black and white ink wash cartoon, gothic vintage humor' },
+          { id: 'edward_gorey', name: 'Edward Gorey 愛德華·戈里', desc: '維多利亞暗黑、密集鋼筆排線', prompt: 'in the style of Edward Gorey, Victorian gothic black and white pen illustration, dense fine crosshatching, eerie charm' },
+          { id: 'gris_grimly', name: 'Gris Grimly 格里姆利', desc: '哥德龐克、尖銳骨骼感線條', prompt: 'in the style of Gris Grimly, gothic punk macabre illustration, sharp angular bony linework, moody textured ink' },
+          { id: 'john_kenn_mortensen', name: 'John Kenn Mortensen', desc: '密集黑白墨線、北歐暗黑怪獸', prompt: 'in the style of John Kenn Mortensen, dense eerie black ink pen drawing, Nordic dark folklore atmosphere, intricate hatching' },
+          { id: 'stephen_gammell', name: 'Stephen Gammell 甘梅爾', desc: '恐怖陰森、墨水暈染炭筆素描', prompt: 'in the style of Stephen Gammell, haunting creepy charcoal and dripping ink wash sketch, eerie wispy shadows' },
+          { id: 'nicoletta_ceccoli', name: 'Nicoletta Ceccoli 切科利', desc: '夢幻暗黑瓷娃娃、詭譎粉彩', prompt: 'in the style of Nicoletta Ceccoli, surreal dark fairytale painting, porcelain doll aesthetic, soft eerie pastel tones' },
+          { id: 'anton_semenov', name: 'Anton Semenov 謝苗諾夫', desc: '暗黑超現實、陰鬱電影質感', prompt: 'in the style of Anton Semenov, dark surreal moody digital painting, uncanny cinematic lighting, textured dystopian tone' },
+          { id: 'charles_burns', name: 'Charles Burns 伯恩斯', desc: '強烈黑白高反差粗黑墨線', prompt: 'in the style of Charles Burns, high contrast stark black and white ink comic art, uncanny heavy shadow shapes' },
+          { id: 'stanley_donwood', name: 'Stanley Donwood 唐伍德', desc: '末日感、粗糙版畫抽象焦慮', prompt: 'in the style of Stanley Donwood, rough dystopian linocut printmaking aesthetic, gritty textured monochrome anxiety art' },
+          { id: 'sidney_sime', name: 'Sidney Sime 希德尼·賽姆', desc: '陰暗神祕奇幻恐怖插畫', prompt: 'in the style of Sidney Sime, mysterious dark fantasy ink illustration, imaginative otherworldly silhouettes' },
+          { id: 'roland_topor', name: 'Roland Topor 羅蘭·托波爾', desc: '黑色幽默、怪誕超現實鋼筆畫', prompt: 'in the style of Roland Topor, surreal dark humor grotesque pen and ink drawing, provocative expressive hatching' },
+          { id: 'raymond_pettibon', name: 'Raymond Pettibon 佩蒂邦', desc: '粗獷墨線、龐克搖滾高對比', prompt: 'in the style of Raymond Pettibon, raw expressive black ink punk rock drawing, bold stark brushstrokes' }
+        ]
+      },
+      {
+        id: 'surreal_fantasy',
+        name: '超現實與古典奇幻',
+        styles: [
+          { id: 'mc_escher', name: 'M. C. Escher 艾雪', desc: '視覺錯覺、不可能建築黑白版畫', prompt: 'in the style of M. C. Escher, impossible architecture optical illusion lithograph, intricate mathematical black and white woodcut' },
+          { id: 'john_bauer', name: 'John Bauer 約翰·鮑爾', desc: '北歐幽暗森林、山怪神祕童話', prompt: 'in the style of John Bauer, Nordic mystical forest fairytale painting, muted earthy mossy tones, magical folklore' },
+          { id: 'aubrey_beardsley', name: 'Aubrey Beardsley 比亞茲萊', desc: '新藝術華麗流動黑白線條', prompt: 'in the style of Aubrey Beardsley, ornate Art Nouveau black and white ink illustration, sinuous flowing decorative lines' },
+          { id: 'edmund_dulac', name: 'Edmund Dulac 杜拉克', desc: '濃郁東方色彩與細膩水彩光影', prompt: 'in the style of Edmund Dulac, rich Golden Age fairytale watercolor painting, jewel-toned atmospheric lighting' },
+          { id: 'ivan_bilibin', name: 'Ivan Bilibin 比利賓', desc: '華麗裝飾邊框、斯拉夫民俗平塗', prompt: 'in the style of Ivan Bilibin, Slavic folklore book illustration, crisp dark outlines, ornate decorative borders, rich flat colors' },
+          { id: 'ida_outhwaite', name: 'Ida Rentoul Outhwaite', desc: '夢幻唯美新藝術花草仙子', prompt: 'in the style of Ida Rentoul Outhwaite, delicate Art Nouveau fairy watercolor and ink illustration, enchanting botanical frame' },
+          { id: 'angela_barrett', name: 'Angela Barrett 巴雷特', desc: '華麗古典服飾與戲劇光影', prompt: 'in the style of Angela Barrett, dramatic richly detailed historical fairytale painting, refined classical lighting' },
+          { id: 'jasmine_becket', name: 'Jasmine Becket-Griffith', desc: '大眼哥德精靈少女奇幻油畫', prompt: 'in the style of Jasmine Becket-Griffith, big-eyed gothic fairy pop surrealist acrylic painting, rich whimsical detail' },
+          { id: 'andy_kehoe', name: 'Andy Kehoe 安迪·凱霍', desc: '奇幻森林神祕生物濃郁油畫', prompt: 'in the style of Andy Kehoe, mystical forest fantasy oil painting, warm luminous woodland colors, layered glossy depth' },
+          { id: 'amanda_clark', name: 'Amanda Clark 克拉克', desc: '夢幻星空森林柔和發光水彩', prompt: 'in the style of Amanda Clark, dreamy starry fairytale forest watercolor painting, glowing soft ethereal light' },
+          { id: 'amy_earles', name: 'Amy Earles 艾咪·厄爾斯', desc: '古典優雅層次豐富油畫質感', prompt: 'in the style of Amy Earles, refined classical fantasy oil painting, delicate ornate natural textures' },
+          { id: 'bill_carman', name: 'Bill Carman 比爾·卡曼', desc: '超現實怪誕精細油畫奇異生物', prompt: 'in the style of Bill Carman, whimsical surreal fine art oil painting, intricate textures, peculiar imaginative motifs' },
+          { id: 'christian_schloe', name: 'Christian Schloe 施洛', desc: '復古拼貼感、詩意憂鬱超現實', prompt: 'in the style of Christian Schloe, poetic melancholic surreal digital collage art, vintage sepia and muted tones' },
+          { id: 'gabriel_pacheco', name: 'Gabriel Pacheco 帕切科', desc: '柔和詩意修長比例神祕繪本', prompt: 'in the style of Gabriel Pacheco, poetic dreamy surreal picture book illustration, elongated delicate silhouette, soft muted palette' },
+          { id: 'brian_despain', name: 'Brian Despain 德斯佩恩', desc: '憂鬱寂靜超現實油畫機器人', prompt: 'in the style of Brian Despain, quiet melancholic surrealist oil painting, vintage weathered metallic and soft sky tones' },
+          { id: 'wayne_barlowe', name: 'Wayne Barlowe 巴洛', desc: '寫實震撼外星生態奇幻設計', prompt: 'in the style of Wayne Barlowe, hyper-detailed speculative sci-fi and dark fantasy concept painting, dramatic atmosphere' },
+          { id: 'thomas_ascott', name: 'Thomas Ascott 阿斯科特', desc: '細膩精緻現代數位奇幻概念', prompt: 'in the style of Thomas Ascott, refined modern digital fantasy concept art, rich atmospheric lighting and texture' },
+          { id: 'jane_newland', name: 'Jane Newland 珍·紐蘭', desc: '細節繁複茂密植物裝飾奇幻', prompt: 'in the style of Jane Newland, lush intricate botanical decorative fantasy illustration, dense ornamental foliage' },
+          { id: 'dorothy_lathrop', name: 'Dorothy Lathrop 萊斯洛普', desc: '優雅細緻黑白石版畫動物靈氣', prompt: 'in the style of Dorothy Lathrop, graceful fine black and white lithograph illustration, delicate mythical and animal elegance' }
+        ]
+      },
+      {
+        id: 'minimal_concept',
+        name: '極簡與概念雙關',
+        styles: [
+          { id: 'noma_bar', name: 'Noma Bar 諾瑪·巴爾', desc: '極簡負空間、雙關視覺剪影', prompt: 'in the style of Noma Bar, clever minimalist negative space vector illustration, bold flat dual-meaning silhouette' },
+          { id: 'charley_harper', name: 'Charley Harper 哈珀', desc: '極簡幾何動物、鮮明平塗色塊', prompt: 'in the style of Charley Harper, mid-century minimalist geometric flat vector illustration, crisp shapes and vivid colors' },
+          { id: 'eiko_ojala', name: 'Eiko Ojala 艾科·奧哈拉', desc: '層次分明數位剪紙、立體光影', prompt: 'in the style of Eiko Ojala, layered digital paper cutout illustration, dramatic soft shadows, minimalist clever geometry' },
+          { id: 'alessandro_gottardo', name: 'Alessandro Gottardo', desc: '柔霧質感、極簡詩意色彩隱喻', prompt: 'in the style of Alessandro Gottardo, misty minimalist editorial illustration, serene poetic mood, subtle gradients' },
+          { id: 'guy_billout', name: 'Guy Billout 蓋伊·比盧', desc: '極簡建築感、色彩平靜暗藏反轉', prompt: 'in the style of Guy Billout, calm minimalist architectural editorial illustration with a subtle surreal ironic twist' },
+          { id: 'saul_steinberg', name: 'Saul Steinberg 史坦伯格', desc: '機智建築感極簡鋼筆線條', prompt: 'in the style of Saul Steinberg, witty conceptual ink line drawing, clean minimalist modernist aesthetic' },
+          { id: 'al_hirschfeld', name: 'Al Hirschfeld 赫什菲爾德', desc: '極致流暢韻律感黑白極簡線', prompt: 'in the style of Al Hirschfeld, sweeping calligraphic minimalist black ink caricature lines, rhythmic elegance' },
+          { id: 'tom_gauld', name: 'Tom Gauld 湯姆·高德', desc: '極簡幾何火柴人冷幽默', prompt: 'in the style of Tom Gauld, minimalist deadpan geometric comic illustration, muted literary palette, tiny clean figures' },
+          { id: 'balbusso', name: 'Anna & Elena Balbusso', desc: '幾何立體主義融合優雅現代感', prompt: 'in the style of Anna and Elena Balbusso, sophisticated geometric cubist editorial illustration, sleek bold shapes' },
+          { id: 'david_downton', name: 'David Downton 唐頓', desc: '簡練優雅揮灑水墨時尚水彩', prompt: 'in the style of David Downton, effortless minimalist fashion illustration, sweeping ink brushwork and translucent watercolor' },
+          { id: 'edward_bawden', name: 'Edward Bawden 鮑登', desc: '復古清晰亞麻油氈版畫', prompt: 'in the style of Edward Bawden, crisp vintage British linocut print illustration, architectural clarity and bold color' }
+        ]
+      },
+      {
+        id: 'comics_anime',
+        name: '美漫、日漫與動畫',
+        styles: [
+          { id: 'herge', name: 'Hergé 艾爾吉', desc: '歐洲清線派、清晰輪廓平塗', prompt: 'in the style of Herge ligne claire comic art, clean crisp black outlines, flat even colors, no heavy shading' },
+          { id: 'hayao_miyazaki', name: 'Hayao Miyazaki 宮崎駿', desc: '吉卜力溫暖手繪水彩奇幻自然', prompt: 'in the style of Hayao Miyazaki Studio Ghibli, hand-drawn anime aesthetic, lush watercolor backgrounds, warm nostalgic sunlight' },
+          { id: 'hiromu_arakawa', name: 'Hiromu Arakawa 荒川弘', desc: '俐落紮實情感飽滿少年漫畫', prompt: 'in the style of Hiromu Arakawa, crisp solid Japanese shonen manga linework, expressive determined character art' },
+          { id: 'kazuo_koike', name: 'Kazuo Koike 小池一夫', desc: '硬派水墨感日本時代劇劇畫', prompt: 'in the style of classic gekiga samurai manga inspired by Kazuo Koike, gritty dramatic ink brushwork, intense shadows' },
+          { id: 'kim_jung_gi', name: 'Kim Jung Gi 金政基', desc: '極致魚眼透視繁複手繪線稿', prompt: 'in the style of Kim Jung Gi, masterful dynamic ink brush illustration, extreme fisheye perspective, astonishingly dense detail' },
+          { id: 'geof_darrow', name: 'Geof Darrow 傑夫·達羅', desc: '密集賽博龐克科幻機械線稿', prompt: 'in the style of Geof Darrow, hyper-detailed cyberpunk ink comic illustration, dense intricate mechanical details' },
+          { id: 'benedick_bana', name: 'Benedick Bana 巴納', desc: '科幻機甲概念、霓虹裝甲動態', prompt: 'in the style of Benedick Bana, sleek futuristic mecha sci-fi concept art, glowing neon accents, dynamic armor lighting' },
+          { id: 'alejandro_burdisio', name: 'Alejandro Burdisio', desc: '復古未來飛行老車黃昏光影', prompt: 'in the style of Alejandro Burdisio, retro-futuristic nostalgic concept art, rusty flying vehicles, golden dusk lighting' },
+          { id: 'david_aja', name: 'David Aja 大衛·阿哈', desc: '極簡現代負空間與復古網點', prompt: 'in the style of David Aja, stylish minimalist modern comic art, clever negative space, muted retro halftone colors' },
+          { id: 'rafael_albuquerque', name: 'Rafael Albuquerque', desc: '動態張力強美漫墨線與水彩', prompt: 'in the style of Rafael Albuquerque, dynamic gritty comic book ink lines with expressive watercolor washes' },
+          { id: 'j_scott_campbell', name: 'J. Scott Campbell', desc: '修長動感精緻商業美漫', prompt: 'in the style of J. Scott Campbell, sleek dynamic modern comic book art, crisp polished linework, lively expression' },
+          { id: 'frank_cho', name: 'Frank Cho 趙法蘭克', desc: '流暢完美解剖結構鋼筆美漫', prompt: 'in the style of Frank Cho, masterful classical ink pen comic illustration, fluid anatomy and fine line shading' },
+          { id: 'terry_dodson', name: 'Terry Dodson 泰瑞·道森', desc: '圓潤平滑光鮮現代商業美漫', prompt: 'in the style of Terry Dodson, smooth glossy polished modern superhero comic art, vibrant expressive colors' },
+          { id: 'cliff_chiang', name: 'Cliff Chiang 克利夫·江', desc: '復古流行與清晰優雅現代美漫', prompt: 'in the style of Cliff Chiang, clean stylish retro-pop modern comic illustration, bold graceful ink outlines' },
+          { id: 'darwyn_cooke', name: 'Darwyn Cooke 達溫·庫克', desc: '復古黃金時代俐落粗黑剪影', prompt: 'in the style of Darwyn Cooke, retro mid-century animated comic style, bold clean black silhouettes and classic charm' },
+          { id: 'mike_allred', name: 'Mike Allred 麥克·阿爾雷德', desc: '60年代普普風潔淨粗輪廓線', prompt: 'in the style of Mike Allred, 1960s pop art comic book style, clean bold outlines, vibrant retro colors' },
+          { id: 'kelly_deconnick', name: 'Kelly Sue DeConnick', desc: '現代強韌女性英雄美漫風格', prompt: 'modern bold empowering superhero comic book style inspired by Kelly Sue DeConnick era, vivid color contrast' },
+          { id: 'matt_fraction', name: 'Matt Fraction 佛萊克遜', desc: '現代簡約風美漫視覺美學', prompt: 'sleek minimalist contemporary comic book cover art aesthetic inspired by Matt Fraction runs, crisp design' },
+          { id: 'skottie_young', name: 'Skottie Young 史考特·楊', desc: '超可愛Q版狂放墨線鮮豔水彩', prompt: 'in the style of Skottie Young, super cute chibi comic illustration, energetic wild ink lines, bright watercolor splashes' },
+          { id: 'hal_foster', name: 'Hal Foster 哈爾·佛斯特', desc: '極致寫實優雅古典史詩漫畫', prompt: 'in the style of Hal Foster, classical realistic medieval epic comic strip illustration, refined fine inkwork' },
+          { id: 'milton_caniff', name: 'Milton Caniff 坎尼夫', desc: '戲劇性黑白陰影寫實冒險', prompt: 'in the style of Milton Caniff, dramatic chiaroscuro black and white ink adventure comic strip art' },
+          { id: 'brian_kesinger', name: 'Brian Kesinger 凱辛格', desc: '蒸汽龐克結合溫暖童趣墨水', prompt: 'in the style of Brian Kesinger, charming steampunk ink and watercolor illustration, whimsical warm adventure' },
+          { id: 'tex_avery', name: 'Tex Avery 泰克斯·艾弗里', desc: '經典美式誇張彈性變形卡通', prompt: 'in the style of Tex Avery golden age cartoon, wildly exaggerated squash-and-stretch expressive animation' },
+          { id: 'max_fleischer', name: 'Max Fleischer 弗萊舍', desc: '1930年代黑白復古橡皮管動畫', prompt: 'in the style of Max Fleischer 1930s black and white rubber hose vintage cartoon, grainy retro film frame' },
+          { id: 'marc_davis', name: 'Marc Davis 馬克·戴維斯', desc: '迪士尼流線美感優雅角色設計', prompt: 'in the style of Marc Davis classic Disney animation character design, graceful flowing pencil and ink lines' },
+          { id: 'alex_hirsch', name: 'Alex Hirsch 亞歷克斯·赫希', desc: '明亮活潑帶神祕感美式動畫', prompt: 'in the style of Alex Hirsch modern mystery adventure cartoon animation, crisp bold lines, bright expressive colors' }
+        ]
+      },
+      {
+        id: 'humor_alt',
+        name: '幽默諷刺與另類',
+        styles: [
+          { id: 'allie_brosh', name: 'Allie Brosh 艾莉·布洛什', desc: '誇張搞笑粗糙簡約網路迷因', prompt: 'in the style of Allie Brosh, hilarious intentionally rough MS Paint webcomic meme drawing, exaggerated wild expressions' },
+          { id: 'sarah_andersen', name: 'Sarah Andersen 安德森', desc: '黑白簡筆可愛貼近日常網漫', prompt: 'in the style of Sarah Andersen, cute relatable black and white sketchy webcomic cartoon, cozy humorous simplicity' },
+          { id: 'kate_beaton', name: 'Kate Beaton 凱特·畢頓', desc: '表情生動線條隨性歷史搞笑', prompt: 'in the style of Kate Beaton, expressive witty loose ink line webcomic illustration, comedic charming faces' },
+          { id: 'liniers', name: 'Liniers 里尼耶斯', desc: '線條自由溫暖幽默帶哲思', prompt: 'in the style of Liniers, warm philosophical loose ink and soft watercolor comic strip illustration' },
+          { id: 'quino', name: 'Quino 季諾', desc: '經典溫柔諷刺報紙漫畫', prompt: 'in the style of Quino Mafalda, classic witty Latin American newspaper comic strip ink drawing, expressive gentle satire' },
+          { id: 'gary_larson', name: 'Gary Larson 蓋瑞·拉森', desc: '無厘頭冷面笑匠單格漫畫', prompt: 'in the style of Gary Larson The Far Side, quirky absurd single-panel newspaper cartoon, loose ink and soft color' },
+          { id: 'matt_groening', name: 'Matt Groening 格勒寧', desc: '鮮黃膚色扁平美式卡通', prompt: 'in the style of Matt Groening, iconic flat yellow-skinned American sitcom cartoon style, bold clean black outlines' },
+          { id: 'mike_judge', name: 'Mike Judge 麥克·賈吉', desc: '刻意粗糙90年代成人動畫', prompt: 'in the style of Mike Judge, gritty awkward 1990s adult animated comedy cartoon, rough expressive linework' },
+          { id: 'dav_pilkey', name: 'Dav Pilkey 戴夫·皮爾奇', desc: '單純搞笑孩童手繪塗鴉風', prompt: 'in the style of Dav Pilkey, playful silly kid-friendly marker doodle comic art, bold joyful colors' },
+          { id: 'barry_blitt', name: 'Barry Blitt 巴瑞·布利特', desc: '輕快優雅鋼筆墨水淡彩諷刺', prompt: 'in the style of Barry Blitt, breezy witty editorial ink and pale watercolor caricature illustration' },
+          { id: 'gerald_scarfe', name: 'Gerald Scarfe 史卡夫', desc: '極度扭曲尖銳爆發力政治畫', prompt: 'in the style of Gerald Scarfe, wildly distorted razor-sharp aggressive ink caricature painting, explosive motion' },
+          { id: 'matt_bors', name: 'Matt Bors 麥特·波爾斯', desc: '色彩清晰構圖直白現代政治', prompt: 'in the style of Matt Bors, crisp modern editorial comic illustration, bold clean lines and vivid flat colors' },
+          { id: 'steve_sack', name: 'Steve Sack 史蒂夫·薩克', desc: '誇張鮮活美式報紙彩繪漫畫', prompt: 'in the style of Steve Sack, lively expressive classic American newspaper color editorial cartoon' },
+          { id: 'andy_singer', name: 'Andy Singer 安迪·辛格', desc: '社會諷刺高細節黑白線條', prompt: 'in the style of Andy Singer, crisp high-detail black and white satirical editorial ink illustration' },
+          { id: 'aaron_mcgruder', name: 'Aaron McGruder 麥格魯德', desc: '融合日漫元素的美式諷刺', prompt: 'in the style of Aaron McGruder, sharp anime-influenced American satirical comic strip, bold expressive ink' },
+          { id: 'al_capp', name: 'Al Capp 艾爾·卡普', desc: '經典美式報紙誇張幽默漫畫', prompt: 'in the style of Al Capp, classic mid-century American newspaper humor comic strip, lively bold ink' },
+          { id: 'sergio_aragones', name: 'Sergio Aragonés', desc: '極致誇張塞滿細節搞笑塗鴉', prompt: 'in the style of Sergio Aragones, frantic ultra-expressive slapstick gag cartoon, bustling humorous ink doodles' },
+          { id: 'don_martin', name: 'Don Martin 唐·馬丁', desc: '獨特誇張造型搞笑漫畫', prompt: 'in the style of Don Martin MAD magazine cartoon, goofy exaggerated elongated proportions, vibrant retro slapstick' },
+          { id: 'mort_drucker', name: 'Mort Drucker 德魯克', desc: '極度逼真滑稽誇張肖像漫畫', prompt: 'in the style of Mort Drucker, brilliant realistic yet hilariously exaggerated ink and watercolor caricature portrait' },
+          { id: 'tiago_hoisel', name: 'Tiago Hoisel 霍伊塞爾', desc: '生動誇張3D質感人物肖像', prompt: 'in the style of Tiago Hoisel, highly expressive stylized 3D digital caricature portrait, vibrant smooth rendering' },
+          { id: 'dan_clowes', name: 'Dan Clowes 克洛斯', desc: '冷冽疏離復古美式另類漫畫', prompt: 'in the style of Dan Clowes, cool detached retro American alternative comic art, muted vintage colors' },
+          { id: 'alison_bechdel', name: 'Alison Bechdel 貝克德爾', desc: '寫實細膩帶藍灰色調傳記漫', prompt: 'in the style of Alison Bechdel, thoughtful realistic ink line memoir comic with cool blue-gray watercolor wash' },
+          { id: 'peter_bagge', name: 'Peter Bagge 彼得·巴吉', desc: '90年代垃圾搖滾誇張扭曲肢體', prompt: 'in the style of Peter Bagge, frantic rubbery 1990s grunge alternative comic art, wild expressive ink' },
+          { id: 'michael_deforge', name: 'Michael DeForge', desc: '前衛幾何怪誕可愛霓虹撞色', prompt: 'in the style of Michael DeForge, avant-garde weird-cute geometric alternative comic, vibrant neon color clashes' },
+          { id: 'julie_doucet', name: 'Julie Doucet 茱莉·杜塞特', desc: '粗糙狂野密集細節地下漫畫', prompt: 'in the style of Julie Doucet, raw densely detailed black and white underground zine comic ink art' },
+          { id: 'robert_crumb', name: 'Robert Crumb 羅伯特·克倫布', desc: '密集黑白排線荒誕地下漫畫', prompt: 'in the style of Robert Crumb, ultra-dense crosshatched black and white underground comix ink illustration' }
+        ]
+      },
+      {
+        id: 'retro_pop',
+        name: '復古海報與塗鴉',
+        styles: [
+          { id: 'butcher_billy', name: 'Butcher Billy 屠夫比利', desc: '波普藝術融合80年代撞色', prompt: 'in the style of Butcher Billy, bold 1980s retro pop art comic poster, vibrant cyan magenta and yellow contrast' },
+          { id: 'shag', name: 'Josh Agle / Shag', desc: '中世紀現代主義鮮豔扁平派對', prompt: 'in the style of Shag Josh Agle, sleek mid-century modern retro illustration, bold flat crisp colors, stylish vintage lounge' },
+          { id: 'leonetto_cappiello', name: 'Leonetto Cappiello', desc: '深色背景襯托鮮豔復古海報', prompt: 'in the style of Leonetto Cappiello, vintage lithograph advertising poster, bold vivid subject against dark background' },
+          { id: 'enoch_bolles', name: 'Enoch Bolles 博爾斯', desc: '1920-30年代復古雜誌封面油畫', prompt: 'in the style of Enoch Bolles, 1920s-1930s vintage glossy magazine cover oil painting, glamorous retro lighting' },
+          { id: 'john_philip_falter', name: 'John Philip Falter', desc: '溫馨懷舊美國日常寫實油畫', prompt: 'in the style of John Philip Falter, warm nostalgic mid-century American realist oil painting illustration' },
+          { id: 'don_blanding', name: 'Don Blanding 布蘭丁', desc: '黑白對比熱帶裝飾版畫', prompt: 'in the style of Don Blanding, 1920s-1930s tropical Hawaiian bold black and white Art Deco block print' },
+          { id: 'emek', name: 'Emek 艾梅克', desc: '迷幻環保寓言精緻搖滾海報', prompt: 'in the style of Emek, intricate psychedelic rock concert screenprint poster, surreal symbolic rich detail' },
+          { id: 'drew_brophy', name: 'Drew Brophy 布羅菲', desc: '高飽和霓虹波浪衝浪壓克力', prompt: 'in the style of Drew Brophy, ultra-saturated neon surf culture acrylic painting, glowing vibrant waves' },
+          { id: 'chris_dyer', name: 'Chris Dyer 克里斯·戴爾', desc: '迷幻街頭塗鴉靈性符號滑板', prompt: 'in the style of Chris Dyer, vibrant psychedelic street graffiti skate art, intricate spiritual motifs' },
+          { id: 'herman_brood', name: 'Herman Brood 布魯德', desc: '狂野奔放鮮豔厚塗塗鴉', prompt: 'in the style of Herman Brood, wild energetic expressionist graffiti painting, thick bold splashes of vivid color' },
+          { id: 'tracie_grimwood', name: 'Tracie Grimwood', desc: '粗獷表現主義鮮豔雕塑感筆觸', prompt: 'in the style of Tracie Grimwood, bold raw expressionist brushstrokes, vibrant sculptural acrylic portrait' }
+        ]
+      },
+      {
+        id: 'folk_nature',
+        name: '民俗圖騰與圖鑑',
+        styles: [
+          { id: 'madhubani', name: 'Madhubani 馬杜巴尼繪畫', desc: '印度民間繁複對稱幾何雙黑框', prompt: 'in the style of traditional Madhubani painting, intricate symmetrical Indian folk art, double black outlines, vibrant natural pigments' },
+          { id: 'naive_art', name: 'Naive art 素樸藝術', desc: '非學院派純真童趣直覺色彩', prompt: 'in the style of Naive art outsider folk painting, charming childlike sincerity, flat bold intuitive colors' },
+          { id: 'laurel_burch', name: 'Laurel Burch 羅瑞爾·伯奇', desc: '濃烈色彩金色線條幾何圖騰', prompt: 'in the style of Laurel Burch, vibrant bold colors, gleaming gold decorative lines, whimsical geometric folk art' },
+          { id: 'ernst_haeckel', name: 'Ernst Haeckel 海克爾', desc: '極致對稱海洋與自然科學圖鑑', prompt: 'in the style of Ernst Haeckel, ultra-detailed symmetrical vintage scientific natural history lithograph plate' },
+          { id: 'mark_catesby', name: 'Mark Catesby 凱茨比', desc: '18世紀復古動植物自然史版畫', prompt: 'in the style of Mark Catesby, 18th-century hand-colored botanical and wildlife natural history engraving plate' }
+        ]
+      },
+      {
+        id: 'photo_lens',
+        name: '攝影與鏡頭特效',
+        styles: [
+          { id: 'vintage_photo', name: '復古照片', desc: 'Vintage Photo、懷舊底片色調', prompt: 'vintage photo style, warm faded analog film tones, subtle film grain, nostalgic lighting' },
+          { id: 'antique_photo', name: '仿古照片', desc: 'Antique Photo、更強烈的老照片質感', prompt: 'antique photo style, heavily aged sepia tone, worn paper vignette, historic 19th-century photograph aesthetic' },
+          { id: 'movie_style', name: '電影風', desc: 'Movie Style、電影調色與氛圍', prompt: 'movie style photography, dramatic cinematic color grading, rich atmospheric depth, anamorphic mood' },
+          { id: 'cinematic_photo', name: '電影劇照', desc: 'Cinematic Photo、敘事感劇照構圖', prompt: 'cinematic photo style, film still frame, dramatic lighting, shallow depth of field, storytelling composition' },
+          { id: 'lens_flare', name: '鏡頭眩光', desc: 'Lens Flare、放射線光暈特效', prompt: 'photography with dramatic radial lens flare, glowing sunburst rays, cinematic backlit atmosphere' },
+          { id: 'multiple_exposure', name: '重複曝光', desc: 'Multiple Exposure、兩組以上景物疊加', prompt: 'artistic multiple exposure photography, double exposure blending silhouette with secondary landscape imagery, dreamy layered composition' },
+          { id: 'fish_eye', name: '魚眼鏡頭', desc: 'Fish Eye Lens、超廣角球面變形', prompt: 'shot on fish eye lens, ultra wide-angle under 16mm distortion, dynamic curved perspective, dramatic foreground' },
+          { id: 'tilt_shift', name: '移軸鏡頭', desc: 'Tilt Shift Lens、上下模糊中間清晰', prompt: 'tilt shift lens photography, selective focus band in the middle, blurred top and bottom, miniature diorama effect' }
+        ]
+      },
+      {
+        id: 'medium_paper',
+        name: '繪畫媒材與紙藝',
+        styles: [
+          { id: 'pencil', name: '鉛筆畫', desc: 'Pencil、細緻石墨排線素描', prompt: 'detailed graphite pencil drawing, fine shading and cross-hatching on textured sketch paper' },
+          { id: 'charcoal', name: '炭筆畫', desc: 'Charcoal、強烈明暗炭筆質感', prompt: 'expressive charcoal drawing, rich deep shadows, smudged tonal blending, dramatic monochrome contrast' },
+          { id: 'color_pencil', name: '彩色鉛筆', desc: 'Color Pencil、柔和疊色筆觸', prompt: 'colored pencil illustration, layered soft pigment strokes, visible paper tooth texture, warm handcrafted feel' },
+          { id: 'rollerball_pen', name: '原子筆', desc: 'Rollerball Pen、俐落排線速寫', prompt: 'rollerball ballpoint pen drawing, crisp blue and black ink cross-hatching, detailed notebook sketch style' },
+          { id: 'chalk', name: '粉筆', desc: 'Chalk、粉霧感黑板筆觸', prompt: 'pastel chalk art, dusty soft textured strokes on dark slate blackboard background' },
+          { id: 'crayon', name: '蠟筆', desc: 'Crayon、童趣厚實蠟質筆觸', prompt: 'hand-drawn crayon illustration, rich waxy texture, playful bold coloring on rough drawing paper' },
+          { id: 'sketch', name: '草圖', desc: 'Sketch、隨性結構速寫線條', prompt: 'loose artistic sketch, dynamic construction lines, spontaneous hand-drawn concept art feel' },
+          { id: 'hand_drawing', name: '手繪', desc: 'Hand Drawing、自然手工線條插畫', prompt: 'charming hand drawing illustration, organic imperfect ink lines, warm artisanal character' },
+          { id: 'marker_pen', name: '麥克筆', desc: 'Marker Pen、鮮明疊色設計表現', prompt: 'alcohol marker pen rendering, vibrant translucent layered strokes, crisp industrial design sketch aesthetic' },
+          { id: 'acrylic_painting', name: '壓克力顏料', desc: 'Acrylic Painting、厚實鮮豔筆觸', prompt: 'acrylic painting on canvas, bold vibrant pigments, visible textured brushstrokes, rich contemporary depth' },
+          { id: 'watercolor_painting', name: '水彩畫', desc: 'Watercolor Painting、透明暈染質感', prompt: 'watercolor painting, translucent fluid pigment washes, soft bleeding edges on cold-press cotton paper' },
+          { id: 'oil_painting', name: '油畫', desc: 'Oil Painting、厚塗堆疊古典光影', prompt: 'classical oil painting on canvas, rich impasto brushstrokes, deep luminous glazing and warm highlights' },
+          { id: 'printmaking', name: '版畫', desc: 'Printmaking、手工印製紋理美感', prompt: 'fine art printmaking illustration, bold carved textures, layered ink transfer on cotton rag paper' },
+          { id: 'woodcut', name: '木刻版畫', desc: 'Woodcut、粗獷刻刀黑白對比', prompt: 'woodcut relief print, bold carved black and white lines, rustic wood grain texture, expressive contrast' },
+          { id: 'ink_drawing', name: '水墨畫', desc: 'Ink Drawing、濃淡乾濕墨韻', prompt: 'traditional ink wash drawing, expressive wet and dry brushwork, poetic tonal gradation on rice paper' },
+          { id: 'splashed_ink', name: '潑墨畫', desc: 'Splashed Ink、豪放飛白墨色暈染', prompt: 'splashed ink painting, dynamic expressive ink splatters and flowing washes, dramatic East Asian artistic energy' },
+          { id: 'chinese_ink', name: '中國水墨畫', desc: 'Chinese Ink Drawing、寫意山水意境', prompt: 'traditional Chinese ink wash painting, graceful calligraphic brushstrokes, serene void space on xuan paper' },
+          { id: 'gongbi', name: '工筆畫', desc: 'Gongbi Painting、極致細膩勾勒設色', prompt: 'traditional Chinese Gongbi painting, meticulous fine ink outlines, delicate layered mineral pigments on silk' },
+          { id: 'paper_art', name: '紙雕藝術', desc: 'Paper Art、多層次立體紙質感', prompt: 'intricate layered paper art sculpture, delicate cut paper depth, soft cast shadows, refined craft lighting' },
+          { id: 'pop_up_book', name: '立體紙雕藝術', desc: 'Pop-up Book、翻頁立體書結構', prompt: '3D pop-up book paper engineering art, folded layered cardstock scene emerging from open book, studio macro lighting' },
+          { id: 'paper_cutting', name: '剪紙藝術', desc: 'Paper Cutting、鏤空對稱紙花圖樣', prompt: 'traditional paper cutting art, intricate silhouette cutouts, crisp delicate edges, dramatic backlit contrast' },
+          { id: 'origami_art', name: '摺紙藝術', desc: 'Origami Art、幾何摺痕立體造型', prompt: 'origami folded paper art, sharp geometric creases, textured washi paper, clean studio lighting' },
+          { id: 'graffiti', name: '街頭塗鴉', desc: 'Graffiti、噴漆潮酷街頭壁畫', prompt: 'vibrant street graffiti mural art, bold spray paint colors, dynamic drips and urban wall texture' },
+          { id: '3d_graffiti', name: '3D 塗鴉', desc: '3D Graffiti、立體浮雕噴漆字體感', prompt: '3D graffiti art, volumetric spray-painted forms popping out with dramatic shadows and glossy highlights' },
+          { id: 'stained_glass', name: '彩繪玻璃', desc: 'Stained Glass、教堂透光幾何鑲嵌', prompt: 'stained glass window art, luminous translucent jewel-toned glass panels separated by bold dark lead lines' },
+          { id: 'mosaic', name: '馬賽克拼貼', desc: 'Mosaic、細小磁磚拼貼圖案', prompt: 'classical mosaic tile art, hundreds of tiny colorful ceramic tesserae pieces forming detailed portrait' },
+          { id: '3d_mosaic', name: '立體馬賽克拼貼', desc: '3D Mosaic、高低起伏立體磚塊', prompt: '3D relief mosaic art, raised multifaceted colorful tiles catching light and casting subtle geometric shadows' },
+          { id: 'blacklight', name: '黑光畫', desc: 'Blacklight Painting、螢光紫外線發光', prompt: 'blacklight fluorescent UV painting, glowing neon colors popping vibrantly against deep pitch-black background' },
+          { id: 'ascii_art', name: 'ASCII 程式碼圖', desc: 'ASCII Art、文字符號組成影像', prompt: 'retro ASCII art portrait composed entirely of monospace text characters and symbols on dark terminal screen' }
+        ]
+      },
+      {
+        id: 'art_movements',
+        name: '西方藝術流派',
+        styles: [
+          { id: 'renaissance', name: '文藝復興藝術', desc: 'Renaissance、和諧比例古典光影', prompt: 'Renaissance fine art oil painting, classical balanced composition, soft chiaroscuro lighting, noble timeless atmosphere' },
+          { id: 'baroque', name: '巴洛克藝術', desc: 'Baroque Art、戲劇強烈明暗對比', prompt: 'Baroque art oil painting, dramatic chiaroscuro spotlight, rich opulent textures, dynamic emotional movement' },
+          { id: 'romanticism', name: '浪漫主義', desc: 'Romanticism、澎湃情感壯麗風景', prompt: 'Romanticism oil painting, sweeping emotional atmosphere, dramatic stormy skies and sublime golden light' },
+          { id: 'classicism', name: '古典主義', desc: 'Classicism、莊重優雅對稱結構', prompt: 'Classicism painting, harmonious symmetrical composition, refined idealized forms, serene museum lighting' },
+          { id: 'rococo', name: '洛可可', desc: 'Rococo、華麗柔美粉彩捲草裝飾', prompt: 'Rococo painting style, ornate pastel elegance, delicate gold filigree details, whimsical aristocratic charm' },
+          { id: 'neoclassicism', name: '新古典主義', desc: 'Neoclassicism、清晰輪廓英雄史詩', prompt: 'Neoclassicism oil painting, crisp sculptural contours, austere marble aesthetic, noble balanced lighting' },
+          { id: 'impressionism', name: '印象派', desc: 'Impressionism、捕捉瞬間光影色塊', prompt: 'Impressionist oil painting, loose visible dabs of pure color, shimmering natural sunlight and atmospheric vibrance' },
+          { id: 'post_impressionism', name: '後印象派', desc: 'Post-Impressionism、強烈筆觸情感色彩', prompt: 'Post-Impressionism oil painting, expressive thick brushstrokes, bold vivid color harmonies, stylized emotional form' },
+          { id: 'surrealism', name: '超現實主義', desc: 'Surrealism、夢境奇幻潛意識構圖', prompt: 'Surrealism fine art painting, dreamlike impossible juxtaposition, eerie calm lighting, symbolic subconscious imagery' },
+          { id: 'abstract_expr', name: '抽象表現主義', desc: 'Abstract Expressionism、豪放情感潑灑', prompt: 'Abstract Expressionism painting, energetic gestural brushwork, bold emotional color splashes on raw canvas' },
+          { id: 'cubism', name: '立體主義', desc: 'Cubism、多視角幾何切面重組', prompt: 'Cubism painting style, fragmented geometric planes, multiple simultaneous perspectives, bold modernist palette' },
+          { id: 'symbolism', name: '象徵主義', desc: 'Symbolism、神祕詩意隱喻氛圍', prompt: 'Symbolism fine art painting, mystical poetic atmosphere, dreamy rich tones, evocative allegorical imagery' },
+          { id: 'fauvism', name: '野獸派', desc: 'Fauvism、狂野高飽和對比色', prompt: 'Fauvism painting style, wild non-naturalistic vivid colors, bold spontaneous brushstrokes, raw joyful energy' },
+          { id: 'pointillism', name: '點描畫派', desc: 'Pointillism、細密純色光學圓點', prompt: 'Pointillism painting, luminous image formed entirely by tiny distinct dots of pure complementary colors' },
+          { id: 'pop_art', name: '普普藝術', desc: 'Pop Art、鮮豔撞色大眾文化網點', prompt: 'Pop Art illustration, bold high-contrast comic colors, halftone Ben-Day dots, punchy graphic aesthetic' },
+          { id: 'postmodernism', name: '後現代主義', desc: 'Postmodernism、拼貼解構多元混搭', prompt: 'Postmodernism contemporary art, eclectic playful collage, ironic bold typography, vibrant mixed-media contrast' },
+          { id: 'realism', name: '寫實主義', desc: 'Realism、忠實細膩自然光影', prompt: 'Realism fine art oil painting, faithful lifelike textures, natural honest lighting, rich tonal accuracy' },
+          { id: 'minimalism', name: '極簡主義', desc: 'Minimalism、純粹幾何大量留白', prompt: 'Minimalism art style, stripped-down essential geometric forms, calm monochromatic palette, ample negative space' },
+          { id: 'dadaism', name: '達達主義', desc: 'Dadaism、反傳統荒誕剪貼拼裝', prompt: 'Dadaism collage art, absurd vintage cutout juxtapositions, rebellious avant-garde print textures' },
+          { id: 'op_art', name: '歐普藝術', desc: 'OP Art、黑白幾何視覺錯覺律動', prompt: 'OP Art optical illusion design, hypnotic repeating geometric patterns, stark high-contrast visual vibration' },
+          { id: 'futurism', name: '未來主義', desc: 'Futurismo、速度動態殘影幾何', prompt: 'Futurism art style, dynamic speed lines, rhythmic motion fragments, energetic metallic industrial palette' },
+          { id: 'expressionism', name: '表現主義', desc: 'Expressionism、扭曲張力濃烈情緒', prompt: 'Expressionism oil painting, raw distorted contours, intense emotional color contrast, agitated brushwork' },
+          { id: 'cyber_art', name: 'Cyber Art', desc: 'Cyber Art、數位未來霓虹科技感', prompt: 'Cyber Art digital illustration, glowing holographic neon circuitry, futuristic sci-fi aesthetic, dark sleek backdrop' },
+          { id: 'neo_geometric', name: '新幾何主義', desc: 'Neo-Geometric、冷冽秩序現代幾何', prompt: 'Neo-Geometric conceptual art, crisp precision shapes, vibrant flat modernist color blocks, structured grid' },
+          { id: 'poster_art', name: '海報藝術', desc: 'Poster Art、強烈視覺張力版面', prompt: 'vintage and modern graphic poster art, bold flat shapes, striking visual hierarchy, limited screenprint palette' },
+          { id: 'maximalism', name: '極繁主義', desc: 'Maximalism、華麗堆疊滿滿細節', prompt: 'Maximalism art style, opulent overflowing details, rich clashing patterns, jewel-toned ornate abundance' },
+          { id: 'street_art', name: '街頭藝術', desc: 'Street Art、城市牆面叛逆塗鴉風', prompt: 'contemporary street art mural, layered stencil and spray paint textures on weathered urban brick wall' },
+          { id: 'new_media_art', name: '新媒體藝術', desc: 'New Media Art、光影投影數位互動感', prompt: 'New Media Art installation aesthetic, luminous generative light projections, iridescent digital waves' },
+          { id: 'contemporary_art', name: '當代藝術', desc: 'Contemporary Art、前衛觀念混合媒材', prompt: 'Contemporary Art gallery piece, refined mixed-media texture, thought-provoking minimalist modern composition' },
+          { id: 'jp_printmaking', name: '日本版畫', desc: 'Japanese Printmaking、溫潤和紙套印', prompt: 'Japanese printmaking style, crisp carved outlines, flat harmonious mineral pigments on textured washi paper' },
+          { id: 'jp_woodblock', name: '日本木刻版畫', desc: 'Japanese Woodblock、細膩木紋套色', prompt: 'traditional Japanese woodblock printmaking style, delicate black keyblock lines, subtle bokashi color gradients' },
+          { id: 'ukiyo_e', name: '浮世繪', desc: 'Ukiyo-e、江戶風情海浪雲紋套色', prompt: 'traditional Japanese Ukiyo-e woodblock print, flat stylized perspectives, bold sweeping outlines, classic indigo and vermilion' },
+          { id: 'yamato_e', name: '大和繪', desc: 'Yamato-e、金箔雲霞古典宮廷畫', prompt: 'classical Japanese Yamato-e painting, elegant stylized figures, gold leaf mist clouds, rich flat natural pigments' }
+        ]
+      },
+      {
+        id: 'art_masters',
+        name: '經典與當代大師',
+        styles: [
+          { id: 'da_vinci', name: '達文西 Leonardo da Vinci', desc: '暈塗法柔和光影、古典手稿感', prompt: 'in the style of Leonardo da Vinci, masterwork Renaissance sfumato shading, warm amber chiaroscuro lighting' },
+          { id: 'raphael', name: '拉斐爾 Raphael', desc: '優雅和諧、柔和圓潤聖潔構圖', prompt: 'in the style of Raphael, serene harmonious High Renaissance oil painting, graceful gentle lighting' },
+          { id: 'michelangelo', name: '米開朗基羅 Michelangelo', desc: '雄渾雕塑感、史詩肌肉張力', prompt: 'in the style of Michelangelo, monumental sculptural High Renaissance fresco style, dramatic noble form' },
+          { id: 'bellini', name: '貝里尼 Giovanni Bellini', desc: '威尼斯溫潤金光與細膩色彩', prompt: 'in the style of Giovanni Bellini, luminous Venetian Renaissance oil painting, serene golden atmospheric light' },
+          { id: 'goya', name: '哥雅 Goya', desc: '深沉戲劇光影、強烈情緒張力', prompt: 'in the style of Francisco Goya, moody dramatic Romanticist oil painting, deep shadowy contrasts' },
+          { id: 'millet', name: '米勒 Millet', desc: '溫暖質樸田園光影寫實', prompt: 'in the style of Jean-Francois Millet, warm earthy rural realism oil painting, soft golden sunset glow' },
+          { id: 'renoir', name: '雷諾瓦 Renoir', desc: '柔亮斑駁日光、溫暖甜美膚色', prompt: 'in the style of Pierre-Auguste Renoir, dappled sunlit Impressionist oil painting, warm luminous feathery brushstrokes' },
+          { id: 'monet', name: '莫內 Monet', desc: '迷濛水光色彩、詩意印象筆觸', prompt: 'in the style of Claude Monet, shimmering Impressionist oil painting, soft broken color strokes capturing natural light' },
+          { id: 'degas', name: '竇加 Degas', desc: '柔和粉彩質感、動態舞台視角', prompt: 'in the style of Edgar Degas, expressive soft pastel painting, dynamic candid framing, luminous stage light' },
+          { id: 'cezanne', name: '賽尚 Cézanne', desc: '幾何塊面建構、沉穩靜物色塊', prompt: 'in the style of Paul Cezanne, structured Post-Impressionist oil painting, faceted planar brushstrokes' },
+          { id: 'gauguin', name: '高更 Gauguin', desc: '濃烈熱帶平塗、粗線條裝飾感', prompt: 'in the style of Paul Gauguin, bold flat Cloisonnist Post-Impressionist colors, warm exotic palette' },
+          { id: 'van_gogh', name: '梵谷 Vincent van Gogh', desc: '漩渦厚塗筆觸、強烈金藍對比', prompt: 'in the style of Vincent van Gogh, swirling thick impasto oil brushstrokes, vivid ultramarine blue and glowing yellow' },
+          { id: 'seurat', name: '秀拉 Seurat', desc: '寧靜精緻點描光學色點', prompt: 'in the style of Georges Seurat, serene luminous Pointillism painting made of delicate fine color dots' },
+          { id: 'rousseau', name: '盧梭 Rousseau', desc: '夢幻純真叢林、平面繁茂葉片', prompt: 'in the style of Henri Rousseau, dreamlike Naive art jungle painting, lush layered stylized foliage' },
+          { id: 'matisse', name: '馬諦斯 Matisse', desc: '剪紙般大膽平塗與流暢線條', prompt: 'in the style of Henri Matisse, vibrant Fauvist color blocks, playful simplified contours and decorative rhythm' },
+          { id: 'munch', name: '孟克 Munch', desc: '波浪流動線條、強烈心理情緒', prompt: 'in the style of Edvard Munch, undulating expressive oil brushstrokes, intense psychological color waves' },
+          { id: 'miro', name: '米羅 Miró', desc: '童趣抽象符號、紅黃藍黑線條', prompt: 'in the style of Joan Miro, whimsical surrealist abstract symbols, playful biomorphic shapes in primary colors' },
+          { id: 'picasso', name: '畢卡索 Picasso', desc: '立體派幾何解構與多視角臉譜', prompt: 'in the style of Pablo Picasso, bold Cubist geometric abstraction, fragmented multi-angle portrait' },
+          { id: 'chagall', name: '夏卡爾 Marc Chagall', desc: '夢幻漂浮詩意、寶藍與柔和光輝', prompt: 'in the style of Marc Chagall, dreamy floating surreal poetic painting, luminous cobalt blue and warm ethereal light' },
+          { id: 'mucha', name: '慕夏 Alfons Maria Mucha', desc: '新藝術華麗花環、細緻金邊線條', prompt: 'in the style of Alphonse Mucha, ornate Art Nouveau poster illustration, flowing decorative floral halo and soft pastel tones' },
+          { id: 'dali', name: '達利 Dalí', desc: '融化超現實夢境、銳利光影細節', prompt: 'in the style of Salvador Dali, crisp hyper-detailed surrealist oil painting, dreamlike melting forms and vast desert sky' },
+          { id: 'magritte', name: '馬格麗特 Magritte', desc: '冷靜詩意超現實、藍天白雲隱喻', prompt: 'in the style of Rene Magritte, clean surrealist oil painting, calm poetic paradox under bright cloudy sky' },
+          { id: 'warhol', name: '安迪沃霍爾 Warhol', desc: '絲網印刷普普撞色重複美學', prompt: 'in the style of Andy Warhol, bold silkscreen Pop Art portrait, high-contrast neon color blocking' },
+          { id: 'frida', name: '芙烈達卡蘿 Frida Kahlo', desc: '濃烈民俗花卉與深刻情感自畫', prompt: 'in the style of Frida Kahlo, vivid Mexican folk surrealist portrait painting, lush botanical backdrop' },
+          { id: 'andi_fischer', name: '安迪費雪 Andi Fischer', desc: '錯視結構與現代幾何張力', prompt: 'in the style of Andi Fischer, bold playful perspective distortion, expressive contemporary naive painting' },
+          { id: 'joan_cornella', name: '胡安科爾內利亞 Joan Cornellà', desc: '鮮明扁平配色、荒誕冷幽默笑容', prompt: 'in the style of Joan Cornella, flat bright retro comic illustration, clean thick outlines, absurd deadpan humor' },
+          { id: 'carrington', name: '李奧諾拉卡林頓 Carrington', desc: '神祕煉金超現實女性奇幻繪畫', prompt: 'in the style of Leonora Carrington, mystical magical-realist surrealist painting, intricate esoteric fairytale motifs' },
+          { id: 'hokusai', name: '葛飾北齋 Katsushika Hokusai', desc: '浮世繪巨浪動態與普魯士藍', prompt: 'in the style of Katsushika Hokusai, classic Japanese Ukiyo-e woodblock print, dynamic wave lines, Prussian blue tones' },
+          { id: 'utamaro', name: '喜多川歌麿 Utamaro', desc: '優雅細膩浮世繪美人繪構圖', prompt: 'in the style of Kitagawa Utamaro, refined Japanese Ukiyo-e bijin-ga woodblock print, delicate graceful lines' },
+          { id: 'tadanori_yokoo', name: '橫尾忠則 Tadanori Yokoo', desc: '迷幻拼貼昭和普普海報風', prompt: 'in the style of Tadanori Yokoo, bold psychedelic Japanese pop art collage poster, vivid contrasting retro colors' },
+          { id: 'tomoko_nagao', name: '長尾智子 Tomoko Nagao', desc: '浮世繪融合現代品牌微向量普普', prompt: 'in the style of Tomoko Nagao, playful neo-Ukiyo-e micropop digital illustration, crisp flat modern graphic aesthetic' },
+          { id: 'yoshitomo_nara', name: '奈良美智 Nara Yoshitomo', desc: '大眼倔強可愛、極簡柔和粉彩底', prompt: 'in the style of Yoshitomo Nara, minimalist neo-pop painting, big-eyed expressive cute-rebellious character, soft matte pastel background' },
+          { id: 'yayoi_kusama', name: '草間彌生 Kusama Yayoi', desc: '無限圓點波卡、鮮豔黃黑迷幻', prompt: 'in the style of Yayoi Kusama, vibrant infinite polka dots pattern, bold yellow and black psychedelic pop art' },
+          { id: 'takashi_murakami', name: '村上隆 Murakami Takashi', desc: '超扁平繽紛微笑花朵潮流普普', prompt: 'in the style of Takashi Murakami Superflat pop art, ultra-vibrant glossy colorful motifs, cheerful smiling floral accents' },
+          { id: 'mika_ninagawa', name: '蜷川實花 Ninagawa Mika', desc: '極致飽和花卉光影夢幻攝影', prompt: 'in the style of Mika Ninagawa, hyper-saturated dreamy floral photography, vivid glowing neon hues and lush blossoms' }
+        ]
+      }
+    ];
+
+    // 9 大手辦、工藝與設計圖解分類
+    const FIGURE_CATEGORIES = [
+      {
+        id: 'anime_fig',
+        name: '日系動漫手辦',
+        styles: [
+          { id: 'pvc_1_7', name: '1/7 比例 PVC', desc: '精緻分件、漸層塗裝', prompt: '1/7 scale PVC anime figure of [character], detailed sculpt, glossy paint finish, acrylic display base, studio lighting' },
+          { id: 'prize', name: '景品手辦', desc: '消光塑膠、俐落造型', prompt: 'anime prize figure of [character], matte PVC texture, dynamic pose, simple circular stand, product photography' },
+          { id: 'special_pvc', name: '特殊主題手辦', desc: '半透明質感、華麗底座', prompt: 'collectible anime figure of [character], smooth translucent skin shader, intricate hair strands, diorama base, softbox lighting' },
+          { id: 'plastic_doll', name: '塑膠公仔', desc: 'Plastic Doll、光滑塑膠玩具質感', prompt: 'glossy plastic doll toy of [character], smooth molded vinyl surface, cute studio product photography' },
+          { id: 'character_toy', name: '人形玩具', desc: 'Character Toy、精緻可動模型', prompt: 'collectible character toy figure of [character], clean product shot, smooth matte and glossy painted finishes' }
+        ]
+      },
+      {
+        id: 'chibi_toy',
+        name: 'Q 版與盲盒潮玩',
+        styles: [
+          { id: 'popmart', name: '盲盒潮玩風', desc: '啞光搪膠、圓潤可愛', prompt: 'Pop Mart style blind box toy of [character], chibi proportions, matte vinyl texture, C4D, Octane Render, pastel studio background' },
+          { id: 'nendoroid', name: '黏土人風', desc: '大頭小身、可愛配件', prompt: 'Nendoroid style chibi figure of [character], big head small body, cute glossy eyes, glossy ABS plastic, toy photography' },
+          { id: 'blister_pack', name: '吊卡公仔／泡殼', desc: '透明泡殼包裝、背卡與小配件', prompt: 'action figure of [character] inside a clear blister pack toy packaging, printed cardboard backing, miniature accessories, starter pack meme style' },
+          { id: 'flocked', name: '植絨公仔', desc: '細微絨毛表面、毛茸茸療癒感', prompt: 'flocked vinyl toy of [character], velvet fuzzy surface texture, soft cute proportions, warm studio soft lighting' },
+          { id: 'puffy_3d', name: '充氣／膨脹 3D', desc: '鼓鼓氣球感、羽絨蓬鬆造型', prompt: 'inflatable puffy 3D character design of [character], balloon-like rounded glossy vinyl texture, playful vibrant colors, soft studio light' },
+          { id: 'funko', name: 'Funko Pop 風', desc: '方形大頭、純黑圓眼', prompt: 'Funko Pop vinyl figure of [character], oversized square head, solid black round eyes, collectible box aesthetic' },
+          { id: 'play_doh', name: '兒童黏土 (培樂多)', desc: 'Play-Doh Clay、軟嫩手作指紋感', prompt: 'Play-Doh clay figurine of [character], colorful soft modeling dough texture, slight charming fingerprint marks, studio macro lighting' },
+          { id: 'felt_doll', name: '羊毛氈娃娃', desc: 'Felt Doll、軟萌毛絨針氈工藝', prompt: 'cute needle-felt doll of [character], soft fuzzy wool fibers, warm handmade cozy craft macro shot' },
+          { id: 'sock_puppet', name: '襪子娃娃', desc: 'Sock Puppet、縫線鈕扣可愛布偶', prompt: 'handmade sock puppet doll of [character], knitted fabric texture, button eyes, playful stitched seams' },
+          { id: 'thai_puppet', name: '戲偶', desc: 'Thai Puppet Theater、華麗傳統偶戲', prompt: 'ornate traditional Thai puppet theater figure of [character], intricate gilded costume, dramatic stage lighting' }
+        ]
+      },
+      {
+        id: 'realistic_fig',
+        name: '美系寫實雕像',
+        styles: [
+          { id: 'hot_toys', name: '1/6 可動珍藏', desc: '極致頭雕、真實布衣', prompt: '1/6 scale hyper-realistic action figure of [character], lifelike head sculpt, tailored fabric clothing, museum lighting' },
+          { id: 'resin', name: '寶麗石雕像', desc: '沉重雕塑、史詩底座', prompt: 'collectible polystone resin statue of [character], dramatic dynamic pose, intricate weathered armor, epic stone diorama base' },
+          { id: 'bust', name: '半身胸像', desc: '聚焦神韻、大理石座', prompt: '1/3 scale realistic bust statue of [character], ultra-detailed skin texture, bronze and marble pedestal, dramatic rim light' },
+          { id: 'bas_relief', name: '浮雕', desc: 'Bas-relief、立體雕刻壁面質感', prompt: 'classical bas-relief sculpture of [character], raised carved stone details, dramatic side raking light, museum quality' }
+        ]
+      },
+      {
+        id: 'mecha',
+        name: '可動關節與機甲',
+        styles: [
+          { id: 'figma', name: '可動人偶風', desc: '關節清晰、戰鬥姿勢', prompt: 'articulated action figure of [character], visible ball joints, matte plastic armor, dynamic action pose, toy studio shot' },
+          { id: 'gunpla', name: '機娘／組裝模型', desc: '裝甲刻線、水貼標誌', prompt: 'mecha girl plastic model kit of [character], panel lines, warning decals, metallic accents, clean white background' },
+          { id: 'diecast', name: '合金塗裝機器人', desc: '金屬厚重、電鍍舊化', prompt: 'die-cast metal mecha figure of [character], brushed steel and chrome finish, heavy weathering, glowing LED eyes' }
+        ]
+      },
+      {
+        id: 'material',
+        name: '復古與特殊材質',
+        styles: [
+          { id: 'sofubi', name: '復古軟膠 Sofubi', desc: '圓厚輪廓、懷舊噴漆', prompt: 'vintage Japanese sofubi vinyl toy of [character], chunky retro silhouette, airbrushed gradient paint, glossy rubber texture' },
+          { id: 'lego', name: '積木人偶風', desc: 'Lego、方塊結構鮮豔光澤', prompt: 'Lego minifigure style of [character], glossy ABS plastic bricks, stud details, macro photography, shallow depth of field' },
+          { id: 'wooden_blocks', name: '兒童木質積木', desc: 'Toy Wooden Blocks、彩繪原木積木', prompt: 'character built from colorful toy wooden blocks, smooth natural wood grain, painted geometric shapes, soft studio light' },
+          { id: 'wood_carving', name: '木雕', desc: 'Wood Carving、天然木紋與刀痕', prompt: 'hand-carved wooden figurine of [character], visible wood grain and chisel marks, warm natural finish, macro shot' },
+          { id: 'stone_carving', name: '石雕', desc: 'Stone Carving、厚重花崗岩質感', prompt: 'intricate stone carving sculpture of [character], weathered marble and granite texture, dramatic gallery lighting' },
+          { id: 'jade_material', name: '玉雕材質', desc: 'Jade Material、溫潤翠綠半透光', prompt: 'sculpted figurine of [character] carved from translucent green jade stone, smooth polished sheen, soft backlit studio shot' },
+          { id: 'ceramics', name: '陶瓷', desc: 'Ceramics Material、光滑釉面工藝', prompt: 'hand-painted ceramic figurine of [character], smooth glossy glaze, delicate artisan pottery texture' },
+          { id: 'cibulak', name: '陶瓷彩繪', desc: 'Cibulak Porcelain、藍白青花彩繪', prompt: 'traditional Cibulak porcelain figurine of [character], glossy white ceramic with intricate cobalt blue floral patterns' },
+          { id: 'metal_arts', name: '金屬工藝', desc: 'Metal Arts、黃銅精鋼光澤', prompt: 'fine metal sculpture of [character], brushed bronze and polished steel reflections, sharp artisan craftsmanship' },
+          { id: 'glass_plastic', name: '玻璃／琉璃造型', desc: 'Glass Plastic Arts、透明折射光澤', prompt: 'artistic blown glass sculpture of [character], shimmering translucent crystal colors, internal light refraction' },
+          { id: 'sand_sculpture', name: '沙雕', desc: 'Sand Sculpture、顆粒細沙海灘雕刻', prompt: 'detailed sand sculpture of [character] on a sunny beach, fine grainy sand texture, warm natural sunlight' },
+          { id: 'alebrije', name: '墨西哥神獸木雕', desc: 'Alebrije、繽紛圖騰奇幻彩繪', prompt: 'colorful Mexican Alebrije folk art wood carving inspired by [character], intricate bright painted dot and swirl patterns' },
+          { id: 'wool', name: '鉤織／羊毛氈', desc: '毛絨纖維、手工溫度', prompt: 'needle-felted wool figurine of [character], fuzzy fiber texture, handmade craft aesthetic, soft cozy lighting' },
+          { id: 'amigurumi', name: '針織／鉤針娃娃', desc: '毛線編織、明顯針目棉線質感', prompt: 'amigurumi crochet yarn doll of [character], visible knit stitches, soft cotton yarn texture, cozy handmade macro photography' }
+        ]
+      },
+      {
+        id: 'diorama',
+        name: '藝術原型與微縮',
+        styles: [
+          { id: 'gk', name: 'GK 白模原型', desc: '未上色灰模、結構感', prompt: 'unpainted grey resin garage kit prototype of [character], raw clay sculpt details, fine surface texture, studio spot light' },
+          { id: 'crystal', name: '透明樹脂／水晶', desc: '內部透光、折射光澤', prompt: 'translucent crystal resin figure of [character], internal light refraction, glass-like glossy surface, dark background' },
+          { id: 'mini', name: '微縮場景模型', desc: '微型街道、生態盒中', prompt: 'miniature diorama box featuring tiny figure of [character], intricate tiny props, tilt-shift lens, realistic macro lighting' },
+          { id: 'terrarium', name: '微縮生態瓶', desc: '透明玻璃球、小人國造景', prompt: 'miniature terrarium diorama inside a clear glass sphere featuring tiny chibi figure of [character], tiny plants, tilt-shift macro shot' },
+          { id: 'low_poly', name: '低多邊形風格', desc: 'Low Poly、幾何三角切面3D', prompt: 'Low poly 3D stylized render of [character], crisp faceted geometric triangles, vibrant gradient studio lighting' }
+        ]
+      },
+      {
+        id: 'animation_ip',
+        name: '動畫與經典IP',
+        styles: [
+          { id: 'cartoon_2d', name: '2D 卡通', desc: '2D Cartoon、清晰平面賽璐璐', prompt: 'vibrant 2D cartoon illustration of [character], bold clean outlines, lively flat cel colors' },
+          { id: 'cartoon_3d', name: '3D 卡通', desc: '3D Cartoon、圓潤柔光立體渲染', prompt: 'charming 3D cartoon render of [character], smooth stylized proportions, soft studio global illumination' },
+          { id: 'anim_2d', name: '2D 動畫', desc: '2D Animation、電影感逐格動畫', prompt: 'high-quality 2D animation film still of [character], expressive hand-drawn motion, cinematic lighting' },
+          { id: 'anim_3d', name: '3D 動畫', desc: '3D Animation、精緻毛髮光影渲染', prompt: 'high-budget 3D animation movie render of [character], detailed shaders, soft rim lighting, expressive face' },
+          { id: 'us_comic', name: '美式漫畫', desc: 'American Comic Book、粗黑線條網點', prompt: 'classic American comic book style of [character], bold black ink lines, dynamic halftone shading, vibrant colors' },
+          { id: 'jp_manga', name: '日式漫畫', desc: 'Manga / Japanese Comics、黑白網點', prompt: 'Japanese manga panel of [character], crisp black ink, screentone shading, expressive anime eyes' },
+          { id: 'pixar_anim', name: '皮克斯動畫', desc: 'Pixar Animation、溫暖立體光影', prompt: 'Pixar Animation 3D style of [character], big expressive eyes, soft subsurface scattering, cinematic lighting' },
+          { id: 'dreamworks', name: '夢工廠動畫', desc: 'DreamWorks Animation、誇張動感神情', prompt: 'DreamWorks Animation 3D style of [character], lively charming expression, rich cinematic lighting' },
+          { id: 'disney_anim', name: '迪士尼動畫', desc: 'Walt Disney Animation、經典流暢可愛', prompt: 'Walt Disney Animation style of [character], graceful appealing character design, warm magical lighting' },
+          { id: 'nickelodeon', name: '尼克羅迪恩動畫', desc: 'Nickelodeon Animation、活潑鮮明卡通', prompt: 'Nickelodeon Animation cartoon style of [character], quirky energetic shapes, bright saturated flat colors' },
+          { id: 'marvel_anim', name: '漫威動畫', desc: 'Marvel Animation、英雄史詩動作感', prompt: 'Marvel Animation superhero style of [character], heroic dynamic pose, bold dramatic lighting' },
+          { id: 'warner_bros', name: '華納兄弟動畫', desc: 'Warner Bros. Animation、經典俐落美漫', prompt: 'Warner Bros. Animation style of [character], sleek retro bold linework, expressive dynamic pose' },
+          { id: 'ghibli_studio', name: '吉卜力工作室', desc: 'Ghibli Studio、治癒手繪水彩風景', prompt: 'Studio Ghibli anime style of [character], soft hand-drawn watercolor background, warm nostalgic sunlight' },
+          { id: 'toei_anim', name: '東映動畫', desc: 'Toei Animation、熱血經典日漫色彩', prompt: 'classic Toei Animation style of [character], crisp energetic cel shading, vivid nostalgic anime colors' },
+          { id: 'kyoto_anim', name: '京都動畫', desc: 'Kyoto Animation、細膩通透光影髮絲', prompt: 'Kyoto Animation style of [character], ultra-delicate eyes and hair highlights, soft glowing cinematic light' },
+          { id: 'ufotable', name: 'ufotable 有限會社', desc: '華麗特效光影與精緻作畫', prompt: 'Ufotable anime style of [character], razor-sharp dynamic lines, dazzling particle effects and dramatic lighting' },
+          { id: 'spongebob', name: '海綿寶寶風', desc: 'SpongeBob、逗趣海洋鮮豔卡通', prompt: 'SpongeBob SquarePants cartoon style of [character], goofy expressive lines, bright tropical flat colors' },
+          { id: 'hey_duggee', name: '阿奇幼幼園風', desc: 'Hey Duggee、柔和圓潤幾何童趣', prompt: 'Hey Duggee minimalist vector cartoon style of [character], cute rounded geometric shapes, soft cheerful colors' },
+          { id: 'mickey_mouse', name: '米老鼠經典風', desc: 'Mickey Mouse、復古圓耳手套卡通', prompt: 'classic vintage Mickey Mouse cartoon style of [character], retro charming curves, cheerful animation frame' },
+          { id: 'the_simpsons', name: '辛普森家族風', desc: 'The Simpsons、鮮黃膚色美式喜劇', prompt: 'The Simpsons cartoon style of [character], iconic yellow skin tone, bold clean outlines, flat sitcom colors' },
+          { id: 'dragon_ball_z', name: '七龍珠 Z 風', desc: 'Dragon Ball Z、剛毅線條熱血氣場', prompt: 'Dragon Ball Z anime style of [character], sharp heroic cel-shaded lines, intense glowing aura energy' },
+          { id: 'astro_boy', name: '原子小金剛風', desc: 'Astro Boy、手塚治蟲圓潤復古日漫', prompt: 'classic Astro Boy retro anime style of [character], clean rounded Tezuka character lines, nostalgic palette' },
+          { id: 'doraemon', name: '哆啦 A 夢風', desc: 'Doraemon、圓滾滾可愛溫馨日漫', prompt: 'Doraemon classic manga anime style of [character], cute simple rounded shapes, cheerful bright colors' },
+          { id: 'sailor_moon', name: '美少女戰士風', desc: 'Sailor Moon、90年代夢幻閃亮星芒', prompt: '1990s Sailor Moon retro anime style of [character], sparkling expressive eyes, dreamy pastel cel shading' },
+          { id: 'hxh', name: '獵人風', desc: 'Hunter x Hunter、俐落冒險少年漫', prompt: 'Hunter x Hunter anime style of [character], dynamic expressive manga lines, crisp vibrant cel shading' },
+          { id: 'kimetsu', name: '鬼滅之刃風', desc: 'Kimetsu no Yaiba、浮世繪波紋特效', prompt: 'Kimetsu no Yaiba Demon Slayer anime style of [character], bold textured ink outlines, swirling elemental energy' },
+          { id: 'one_piece', name: '海賊王風', desc: 'One Piece、誇張熱血冒險日漫', prompt: 'One Piece anime style of [character], energetic bold expressive linework, vibrant adventurous colors' },
+          { id: 'akira', name: '阿基拉風', desc: 'Akira、寫實細節80年代賽博動畫', prompt: '1988 Akira retro cyberpunk anime style of [character], ultra-detailed cel shading, gritty neon Tokyo night lighting' },
+          { id: 'jojo', name: 'JoJo 的奇幻冒險', desc: 'JoJo、華麗排線誇張時尚姿勢', prompt: 'JoJo Bizarre Adventure anime style of [character], dramatic intense ink hatching, bold fashion pose, vivid striking color shift' }
+        ]
+      },
+      {
+        id: 'pixel_art',
+        name: '像素遊戲與點陣',
+        styles: [
+          { id: 'pixel_art_base', name: '像素點陣畫', desc: 'Pixel Art、經典復古點陣視覺', prompt: 'crisp pixel art illustration of [character], retro arcade aesthetic, sharp square pixel grid' },
+          { id: 'pixel_2d', name: '2D 像素圖', desc: '2D Pixel Art、清爽平面點陣角色', prompt: 'clean 2D pixel art sprite of [character], sharp edges, vibrant limited palette on simple background' },
+          { id: 'pixel_iso', name: '等距像素圖', desc: 'Isometric Pixel Art、無透視立體網格', prompt: 'isometric pixel art scene featuring [character], clean orthogonal grid without perspective parallax, cozy game aesthetic' },
+          { id: 'pixel_16bit', name: '16-bit 像素遊戲', desc: '65535色精緻超任/MD遊戲風', prompt: 'detailed 16-bit pixel art video game graphic of [character], rich color gradients, SNES era crisp sprite art' },
+          { id: 'pixel_8bit', name: '8-bit 像素遊戲', desc: '256色懷舊紅白機點陣風', prompt: 'classic 8-bit pixel art graphic of [character], nostalgic limited color palette, chunky retro NES style' },
+          { id: 'pixel_char_sheet', name: '角色分解圖', desc: '2D Pixel Art Game Character Sprites', prompt: '2D pixel art game character sprites sheet of [character], multiple animation poses aligned cleanly on grid' },
+          { id: 'pixel_assets_sheet', name: '場景拆解圖', desc: '2D Pixel Art Game Assets Sprite', prompt: '2D pixel art game assets sprite sheet inspired by [character], neat grid of modular props and tile elements' }
+        ]
+      },
+      {
+        id: 'diagram_logo',
+        name: '圖解、拆解與Logo',
+        styles: [
+          { id: 'anatomical', name: '解剖圖', desc: 'Anatomical、復古科學構造圖解', prompt: 'detailed vintage anatomical diagram illustration of [character], fine scientific ink crosshatching on aged parchment' },
+          { id: 'infographic', name: '資訊圖', desc: 'Infographic、清晰扁平數據排版', prompt: 'clean modern vector infographic illustration featuring [character], crisp icons, structured layout, vivid accents' },
+          { id: 'manual_of', name: '筆記本風格', desc: 'Manual of、手繪說明書筆記排版', prompt: 'illustrated manual of [character], vintage technical instruction booklet layout, neat hand-drawn callouts' },
+          { id: 'encyclopedia', name: '百科全書風格', desc: 'Encyclopedia of、典雅博物學圖鑑', prompt: 'vintage encyclopedia plate illustration of [character], orderly scientific catalog layout on cream paper' },
+          { id: 'exploded_view', name: '3D 分解圖', desc: '3D Model Exploded View、零件懸浮拆解', prompt: '3D model exploded view of [character], floating neatly separated internal components, clean industrial studio render' },
+          { id: 'knolling', name: '開箱照 Knolling', desc: '物品平行垂直整齊平鋪俯拍', prompt: 'flat lay knolling photography of [character] and themed accessories arranged neatly at 90-degree angles, studio overhead lighting' },
+          { id: 'analytic_drawing', name: '分析圖', desc: 'Analytic Drawing、建築結構輔助線', prompt: 'technical analytic drawing of [character], crisp geometric construction lines, blueprint-style proportions' },
+          { id: 'diagrammatic', name: '示意圖', desc: 'Diagrammatic Drawing、箭頭標註結構', prompt: 'clean diagrammatic drawing of [character], minimalist line art with subtle color highlights and callout arrows' },
+          { id: 'mascot_logo', name: '吉祥物 Logo', desc: 'Mascot Logo、粗線條活力角色徽標', prompt: 'bold esports mascot logo design featuring [character], crisp thick outlines, dynamic vibrant flat vector colors' },
+          { id: 'emblem_logo', name: '徽章 Logo', desc: 'Emblem Logo、盾牌圓環精緻紋章', prompt: 'clean vintage emblem logo badge design featuring [character], balanced symmetrical vector icon on solid background' },
+          { id: 'minimal_line_logo', name: '簡單線條 Logo', desc: 'Minimal Line Logo、單線極簡識別', prompt: 'minimal line logo mark of [character], ultra-clean continuous monoline vector icon on pure white background' },
+          { id: 'lettermark_logo', name: '文字型 Logo', desc: 'Lettermark Logo、創意字體結合造型', prompt: 'stylish modern lettermark logo design inspired by [character], bold geometric typography vector mark' }
+        ]
+      }
+    ];
+
+    // 狀態管理
+    const state = {
+      mode: 'portrait',
+      selectedCatId: PORTRAIT_CATEGORIES[0].id,
+      selectedStyle: PORTRAIT_CATEGORIES[0].styles[0],
+      sourceImage: DEFAULT_SAMPLE_IMG,
+      imgLoadError: false,
+      resultImage: null,
+      isGenerating: false,
+      strength: 85,
+      customNote: '',
+      sliderPos: 50,
+      history: []
+    };
+
+    // DOM 元素索引
+    const el = {
+      previewSingle: document.getElementById('preview-single'),
+      imgErrorBox: document.getElementById('img-error-box'),
+      compareContainer: document.getElementById('compare-container'),
+      compareOrig: document.getElementById('compare-orig'),
+      compareClip: document.getElementById('compare-clip'),
+      compareResult: document.getElementById('compare-result'),
+      compareLine: document.getElementById('compare-line'),
+      compareSlider: document.getElementById('compare-slider'),
+      compareStyleBadge: document.getElementById('compare-style-badge'),
+      loadingOverlay: document.getElementById('loading-overlay'),
+      loadingText: document.getElementById('loading-text'),
+      btnUpload: document.getElementById('btn-upload'),
+      btnCamera: document.getElementById('btn-camera'),
+      inputFile: document.getElementById('input-file'),
+      inputCamera: document.getElementById('input-camera'),
+      modePortrait: document.getElementById('mode-portrait'),
+      modeFigure: document.getElementById('mode-figure'),
+      categoryGrid: document.getElementById('category-grid'),
+      currentCatTitle: document.getElementById('current-category-title'),
+      currentCatCount: document.getElementById('current-category-count'),
+      styleGrid: document.getElementById('style-grid'),
+      inputStrength: document.getElementById('input-strength'),
+      strengthValue: document.getElementById('strength-value'),
+      btnReset: document.getElementById('btn-reset'),
+      inputNote: document.getElementById('input-note'),
+      promptPreview: document.getElementById('prompt-preview'),
+      btnCopy: document.getElementById('btn-copy'),
+      btnCopyText: document.getElementById('btn-copy-text'),
+      btnTransform: document.getElementById('btn-transform'),
+      btnTransformText: document.getElementById('btn-transform-text'),
+      btnDownload: document.getElementById('btn-download'),
+      btnTransformDesktop: document.getElementById('btn-transform-desktop'),
+      btnTransformDesktopText: document.getElementById('btn-transform-desktop-text'),
+      btnDownloadDesktop: document.getElementById('btn-download-desktop'),
+      btnHistory: document.getElementById('btn-history'),
+      historyBadge: document.getElementById('history-badge'),
+      historyDrawer: document.getElementById('history-drawer'),
+      btnCloseHistory: document.getElementById('btn-close-history'),
+      historyList: document.getElementById('history-list'),
+      historyFooter: document.getElementById('history-footer'),
+      btnClearHistory: document.getElementById('btn-clear-history'),
+      toast: document.getElementById('toast')
+    };
+
+    let toastTimer = null;
+    function showToast(msg, duration = 2600) {
+      el.toast.textContent = msg;
+      el.toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.add('hidden'), duration);
+    }
+
+    function getCategories() {
+      return state.mode === 'portrait' ? PORTRAIT_CATEGORIES : FIGURE_CATEGORIES;
+    }
+
+    function getFullPrompt() {
+      const rawPrompt = state.selectedStyle.prompt;
+      const base = rawPrompt.includes('[character]')
+        ? rawPrompt.replace('[character]', 'the person in the reference photo')
+        : `portrait of the person in the reference photo, ${rawPrompt}`;
+      const extra = state.customNote.trim() ? `, ${state.customNote.trim()}` : '';
+      return `${base}${extra}, masterpiece, high quality, detailed`;
+    }
+
+    function setTransformBusy(busy, loadingMsg = '') {
+      state.isGenerating = busy;
+      el.btnTransform.disabled = busy;
+      el.btnTransformDesktop.disabled = busy;
+      const label = busy ? '轉換中...' : '立即轉換風格';
+      el.btnTransformText.textContent = label;
+      el.btnTransformDesktopText.textContent = label;
+      if (busy) {
+        el.loadingText.textContent = loadingMsg || `正在轉換「${state.selectedStyle.name}」...`;
+        el.loadingOverlay.classList.remove('hidden');
+      } else {
+        el.loadingOverlay.classList.add('hidden');
+      }
+    }
+
+    function renderImageArea() {
+      if (state.imgLoadError) {
+        el.imgErrorBox.classList.remove('hidden');
+        el.previewSingle.classList.add('hidden');
+        el.compareContainer.classList.add('hidden');
+      } else if (state.resultImage) {
+        el.imgErrorBox.classList.add('hidden');
+        el.previewSingle.classList.add('hidden');
+        el.compareContainer.classList.remove('hidden');
+        el.compareOrig.src = state.sourceImage;
+        el.compareResult.src = state.resultImage;
+        el.compareStyleBadge.textContent = state.selectedStyle.name;
+        el.compareClip.style.clipPath = `inset(0 ${100 - state.sliderPos}% 0 0)`;
+        el.compareLine.style.left = `${state.sliderPos}%`;
+      } else {
+        el.imgErrorBox.classList.add('hidden');
+        el.compareContainer.classList.add('hidden');
+        el.previewSingle.classList.remove('hidden');
+        el.previewSingle.src = state.sourceImage;
+      }
+      el.btnReset.classList.toggle('hidden', !state.resultImage);
+      const canDownload = Boolean(state.resultImage);
+      el.btnDownload.disabled = !canDownload;
+      el.btnDownloadDesktop.disabled = !canDownload;
+    }
+
+    function renderModeButtons() {
+      if (state.mode === 'portrait') {
+        el.modePortrait.className = 'flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-lg text-xs sm:text-sm transition bg-indigo-600 text-white shadow';
+        el.modeFigure.className = 'flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-lg text-xs sm:text-sm transition text-slate-400 hover:text-white';
+      } else {
+        el.modeFigure.className = 'flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-lg text-xs sm:text-sm transition bg-fuchsia-600 text-white shadow';
+        el.modePortrait.className = 'flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-lg text-xs sm:text-sm transition text-slate-400 hover:text-white';
+      }
+    }
+
+    function renderCategories() {
+      const cats = getCategories();
+      el.categoryGrid.innerHTML = cats.map(cat => {
+        const active = cat.id === state.selectedCatId;
+        const cls = active
+          ? 'bg-slate-100 text-slate-900 border-white shadow'
+          : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700';
+        return `<button type="button" data-cat-id="${cat.id}" class="w-full min-h-[42px] py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center text-center transition border leading-tight ${cls}">${cat.name}</button>`;
+      }).join('');
+
+      el.categoryGrid.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const catId = btn.getAttribute('data-cat-id');
+          const found = cats.find(c => c.id === catId);
+          if (found) {
+            state.selectedCatId = found.id;
+            state.selectedStyle = found.styles[0];
+            renderCategories();
+            renderStyles();
+            renderPrompt();
+          }
+        });
+      });
+    }
+
+    function renderStyles() {
+      const cats = getCategories();
+      const currentCat = cats.find(c => c.id === state.selectedCatId) || cats[0];
+      el.currentCatTitle.textContent = currentCat.name;
+      el.currentCatCount.textContent = `共 ${currentCat.styles.length} 種風格`;
+
+      el.styleGrid.innerHTML = currentCat.styles.map(style => {
+        const active = style.id === state.selectedStyle.id;
+        const cls = active
+          ? 'bg-indigo-600/20 border-indigo-400 text-white shadow-md'
+          : 'bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-800';
+        return `
+          <button type="button" data-style-id="${style.id}" class="p-3 rounded-xl text-left transition border active:scale-[0.98] ${cls}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs sm:text-sm truncate">${style.name}</span>
+              ${active ? '<i data-lucide="check" class="w-4 h-4 text-indigo-400 shrink-0"></i>' : ''}
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug font-normal">${style.desc}</p>
+          </button>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+
+      el.styleGrid.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const styleId = btn.getAttribute('data-style-id');
+          const found = currentCat.styles.find(s => s.id === styleId);
+          if (found) {
+            state.selectedStyle = found;
+            renderStyles();
+            renderPrompt();
+          }
+        });
+      });
+    }
+
+    function renderPrompt() {
+      el.promptPreview.textContent = getFullPrompt();
+    }
+
+    function renderHistory() {
+      if (state.history.length > 0) {
+        el.historyBadge.textContent = state.history.length;
+        el.historyBadge.classList.remove('hidden');
+        el.historyFooter.classList.remove('hidden');
+        el.historyList.innerHTML = state.history.map(item => `
+          <div data-hid="${item.id}" class="flex items-center gap-3 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 cursor-pointer transition border border-slate-700">
+            <img src="${item.image}" alt="${item.styleName}" class="w-12 h-16 rounded-lg object-cover shrink-0" />
+            <div class="flex-1 min-w-0">
+              <p class="text-xs text-white truncate">${item.styleName}</p>
+              <p class="text-[10px] text-slate-400 font-normal">${item.modeLabel} · ${item.time}</p>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 shrink-0"></i>
+          </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+        el.historyList.querySelectorAll('[data-hid]').forEach(row => {
+          row.addEventListener('click', () => {
+            const id = Number(row.getAttribute('data-hid'));
+            const item = state.history.find(h => h.id === id);
+            if (item) {
+              state.resultImage = item.image;
+              el.historyDrawer.classList.add('hidden');
+              renderImageArea();
+            }
+          });
+        });
+      } else {
+        el.historyBadge.classList.add('hidden');
+        el.historyFooter.classList.add('hidden');
+        el.historyList.innerHTML = '<p class="text-xs text-slate-500 text-center py-10">尚無轉換紀錄</p>';
+      }
+    }
+
+    async function getImageBase64(src) {
+      if (src.startsWith('data:')) {
+        const [header, data] = src.split(',');
+        const mimeMatch = header.match(/data:(.*?);base64/);
+        return { mimeType: mimeMatch ? mimeMatch[1] : 'image/jpeg', data };
+      }
+      const res = await fetch(src);
+      if (!res.ok) throw new Error('無法讀取圖片，請改用「上傳圖片」');
+      const blob = await res.blob();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = reader.result;
+          const [header, data] = result.split(',');
+          const mimeMatch = header.match(/data:(.*?);base64/);
+          resolve({ mimeType: mimeMatch ? mimeMatch[1] : blob.type || 'image/jpeg', data });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function runTransform() {
+      if (state.isGenerating) return;
+      if (state.imgLoadError) {
+        showToast('請先點擊「上傳圖片」選擇照片');
+        return;
+      }
+
+      setTransformBusy(true, `正在轉換「${state.selectedStyle.name}」...`);
+
+      try {
+        const { mimeType, data: base64ImageData } = await getImageBase64(state.sourceImage);
+        const strengthText =
+          state.strength >= 80
+            ? 'strongly transform the entire image into the target style while keeping the person recognizable'
+            : state.strength >= 55
+            ? 'clearly restyle the image into the target style while preserving facial features and pose'
+            : 'subtly apply the target artistic style while keeping the original photo composition closely intact';
+
+        const prompt = `Transform this reference photo into the following style: ${getFullPrompt()}. Instruction: ${strengthText}. Output only the transformed image.`;
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+
+        const payload = {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64ImageData } }
+              ]
+            }
+          ],
+          generationConfig: {
+            responseModalities: ['IMAGE']
+          }
+        };
+
+        let lastError = null;
+        let result = null;
+        const delays = [1000, 2000];
+        for (let attempt = 0; attempt <= delays.length; attempt++) {
+          try {
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+              let errDetail = '';
+              try {
+                const errJson = await response.json();
+                errDetail = errJson?.error?.message ? `：${errJson.error.message}` : '';
+              } catch {
+                // 忽略 JSON 解析錯誤
+              }
+              if (response.status === 429) {
+                throw Object.assign(
+                  new Error('請求過於頻繁或 API 額度已達上限 (HTTP 429)，請稍候 1 分鐘再試'),
+                  { noRetry: true }
+                );
+              }
+              if (response.status === 403) {
+                throw Object.assign(
+                  new Error('權限不足或未授權 API Key (HTTP 403)' + errDetail),
+                  { noRetry: true }
+                );
+              }
+              throw new Error(`HTTP ${response.status}${errDetail}`);
+            }
+
+            result = await response.json();
+            break;
+          } catch (err) {
+            lastError = err;
+            if (err && err.noRetry) break;
+            if (attempt < delays.length) {
+              await new Promise(r => setTimeout(r, delays[attempt]));
+            }
+          }
+        }
+
+        if (!result) throw lastError || new Error('Gemini API 呼叫失敗');
+
+        const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+        if (!part || !part.inlineData?.data) {
+          throw new Error('未取得生成的圖片資料，請重試或換一張照片');
+        }
+
+        const dataUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
+        state.resultImage = dataUrl;
+        state.sliderPos = 50;
+
+        state.history.unshift({
+          id: Date.now(),
+          styleName: state.selectedStyle.name,
+          modeLabel: state.mode === 'portrait' ? '插畫與藝術' : '手辦與設計',
+          image: dataUrl,
+          prompt: getFullPrompt(),
+          time: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
+        });
+        state.history = state.history.slice(0, 20);
+
+        renderImageArea();
+        renderHistory();
+        showToast(`已完成「${state.selectedStyle.name}」AI 轉換！`);
+      } catch (err) {
+        showToast(`轉換失敗：${err.message || '請稍後再試'}`, 4200);
+      } finally {
+        setTransformBusy(false);
+      }
+    }
+
+    function handleDownload() {
+      const target = state.resultImage || state.sourceImage;
+      if (!target || state.imgLoadError) return;
+      const a = document.createElement('a');
+      a.href = target;
+      a.download = `style-${state.selectedStyle.id}-${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('開始下載圖片');
+    }
+
+    // 綁定事件
+    el.previewSingle.addEventListener('error', () => {
+      state.imgLoadError = true;
+      renderImageArea();
+    });
+
+    el.btnUpload.addEventListener('click', () => el.inputFile.click());
+    el.btnCamera.addEventListener('click', () => el.inputCamera.click());
+
+    function handleFileChange(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        state.sourceImage = ev.target.result;
+        state.imgLoadError = false;
+        state.resultImage = null;
+        renderImageArea();
+        showToast('已載入新照片！');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+    el.inputFile.addEventListener('change', handleFileChange);
+    el.inputCamera.addEventListener('change', handleFileChange);
+
+    el.compareSlider.addEventListener('input', (e) => {
+      state.sliderPos = Number(e.target.value);
+      el.compareClip.style.clipPath = `inset(0 ${100 - state.sliderPos}% 0 0)`;
+      el.compareLine.style.left = `${state.sliderPos}%`;
+    });
+
+    el.modePortrait.addEventListener('click', () => {
+      state.mode = 'portrait';
+      state.selectedCatId = PORTRAIT_CATEGORIES[0].id;
+      state.selectedStyle = PORTRAIT_CATEGORIES[0].styles[0];
+      renderModeButtons();
+      renderCategories();
+      renderStyles();
+      renderPrompt();
+    });
+
+    el.modeFigure.addEventListener('click', () => {
+      state.mode = 'figure';
+      state.selectedCatId = FIGURE_CATEGORIES[0].id;
+      state.selectedStyle = FIGURE_CATEGORIES[0].styles[0];
+      renderModeButtons();
+      renderCategories();
+      renderStyles();
+      renderPrompt();
+    });
+
+    el.inputStrength.addEventListener('input', (e) => {
+      state.strength = Number(e.target.value);
+      el.strengthValue.textContent = state.strength;
+    });
+
+    el.inputNote.addEventListener('input', (e) => {
+      state.customNote = e.target.value;
+      renderPrompt();
+    });
+
+    el.btnReset.addEventListener('click', () => {
+      state.resultImage = null;
+      renderImageArea();
+    });
+
+    el.btnCopy.addEventListener('click', () => {
+      const text = getFullPrompt();
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        el.btnCopyText.textContent = '已複製提示詞';
+        showToast('已複製英文提示詞！');
+        setTimeout(() => { el.btnCopyText.textContent = '一鍵複製英文 Prompt'; }, 2000);
+      } catch {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(textarea);
+    });
+
+    el.btnTransform.addEventListener('click', runTransform);
+    el.btnTransformDesktop.addEventListener('click', runTransform);
+    el.btnDownload.addEventListener('click', handleDownload);
+    el.btnDownloadDesktop.addEventListener('click', handleDownload);
+
+    el.btnHistory.addEventListener('click', () => {
+      renderHistory();
+      el.historyDrawer.classList.remove('hidden');
+    });
+    el.btnCloseHistory.addEventListener('click', () => el.historyDrawer.classList.add('hidden'));
+    el.historyDrawer.addEventListener('click', (e) => {
+      if (e.target === el.historyDrawer) el.historyDrawer.classList.add('hidden');
+    });
+    el.btnClearHistory.addEventListener('click', () => {
+      state.history = [];
+      renderHistory();
+    });
+
+    // 初始化渲染
+    renderImageArea();
+    renderModeButtons();
+    renderCategories();
+    renderStyles();
+    renderPrompt();
+    renderHistory();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
